@@ -1,4 +1,3 @@
-# facial-emotion-recognition-fer2013
 # Facial Emotion Recognition (FER) on FER2013Plus
 
 A deep learning computer vision benchmark comparing custom baseline networks against six Transfer Learning architectures for 8-class Facial Emotion Recognition on the **FER2013Plus** dataset, built with PyTorch and OpenCV.
