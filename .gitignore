@@ -1,0 +1,26 @@
+# Dataset images (keep dataset_splits.csv and utility scripts)
+data/fer2013plus/
+
+# Trained PyTorch model weights (too large for Git)
+models/*.pth
+models/*.pt
+*.ckpt
+
+# Python & Jupyter cache
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Credentials & local secrets
+.env
+kaggle.json
+
+# OS & IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
