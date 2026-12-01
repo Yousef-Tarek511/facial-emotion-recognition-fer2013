@@ -1,0 +1,2 @@
+Model,Test Accuracy,Macro Precision,Macro Recall,Macro F1,Parameters,Size (MB),Train Time (s),Inference (ms/img)
+EfficientNetB0,0.8438,0.7785,0.6764,0.7135,4017796,15.62,1446.3,1.038
