@@ -70,7 +70,7 @@ All models share a standardized OpenCV + PyTorch preprocessing pipeline:
 ---
 
 ## Model Comparison Benchmark
-All models are evaluated on the exact same `7,099`-image FER2013Plus held-out test set (`SEED = 42`, NVIDIA GeForce RTX 4060 Laptop GPU).
+All models are evaluated on the exact same `7,099`-image FER2013Plus held-out test set (`SEED = 42`). Baselines, `MobileNetV2`, and `EfficientNetB0` were trained/benchmarked on an NVIDIA GeForce RTX 4060 Laptop GPU (`batch_size = 64`), while `DenseNet121` was trained/benchmarked on an NVIDIA GeForce RTX 2050 (`batch_size = 32`).
 
 | Model | Type | Test Accuracy | Macro Precision | Macro Recall | Macro F1 | Parameters | Size (MB) | Train Time (s) | Inference (ms/img) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
