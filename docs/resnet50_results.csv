@@ -1,0 +1,3 @@
+Model,Type,Test Accuracy (%),Macro Precision,Macro Recall,Macro F1,Parameters,Size (MB),Train Time (s),Inference (ms/img)
+ResNet50 (Standard),Transfer (2-Stage FT),83.91,0.7461,0.6674,0.6965,24562248,94.01,5484.3,7.4
+ResNet50 (+ TTA),Transfer (2-Stage FT),84.53,0.7687,0.6731,0.7069,24562248,94.01,5484.3,14.801
