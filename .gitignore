@@ -1,9 +1,13 @@
 # Dataset images (keep dataset_splits.csv and utility scripts)
 data/fer2013plus/
 
-# Trained PyTorch model weights (too large for Git)
+# Trained model weights & archives (too large for Git; hosted on GitHub Releases)
 models/*.pth
 models/*.pt
+models/*.7z
+models/*.zip
+models/*.onnx
+models/*.tflite
 *.ckpt
 
 # Python & Jupyter cache
@@ -23,4 +27,9 @@ kaggle.json
 # OS & IDE clutter
 .DS_Store
 Thumbs.db
+desktop.ini
 .vscode/
+
+# Course reference PDFs (local only)
+AI_Skills_Projects_2026.pdf
+DSC-311-Group-Project-Cover-Sheets-*.pdf
