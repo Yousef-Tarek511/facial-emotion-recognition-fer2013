@@ -1,6 +1,6 @@
 # Facial Emotion Recognition (FER) on FER2013Plus
 
-A deep learning computer vision benchmark comparing custom baseline networks against Transfer Learning architectures for 8-class Facial Emotion Recognition on the **FER2013Plus** dataset, built with **PyTorch** and **OpenCV**.
+A deep learning Computer Vision project (**DSC 311 — Basic of AI Programming Skills, Fall 2026**) comparing custom scratch baselines against pretrained Transfer Learning architectures for 8-class Facial Emotion Recognition on the **FER2013Plus** dataset, built with **PyTorch** and **OpenCV**.
 
 ---
 
@@ -9,28 +9,33 @@ A deep learning computer vision benchmark comparing custom baseline networks aga
 - [Dataset & Fair Evaluation Protocol](#dataset--fair-evaluation-protocol)
 - [Preprocessing Pipeline](#preprocessing-pipeline)
 - [Model Comparison Benchmark](#model-comparison-benchmark)
-- [Key Findings & Analysis](#key-findings--analysis)
+- [Key Findings & Error Analysis](#key-findings--error-analysis)
 - [Explainability (Grad-CAM)](#explainability-grad-cam)
 - [Repository Structure](#repository-structure)
-- [Team & Architecture Assignments](#team--architecture-assignments)
+- [Saved Models](#saved-models)
+- [Team Roles & Architecture Assignments](#team-roles--architecture-assignments)
 - [Setup & Usage](#setup--usage)
-- [Roadmap](#roadmap)
+- [Roadmap & Bonus Features](#roadmap--bonus-features)
 
 ---
 
 ## Project Overview
-Facial Emotion Recognition (FER) from low-resolution grayscale images (`48×48`) is challenging due to subtle expression cues and severe class imbalance. This project establishes a standardized, reproducible experimental pipeline (`SEED = 42`) to fairly compare:
+Facial Emotion Recognition (FER) from low-resolution grayscale images (`48×48`) is challenging due to subtle expression cues, occlusions, and severe class imbalance. This project establishes a standardized, reproducible experimental pipeline (`SEED = 42`) to fairly compare:
 - **2 Custom Baselines (trained from scratch):** Multi-Layer Perceptron (`MLP`) and a VGG-style `Custom CNN`.
-- **Pretrained Transfer Learning Architectures:** `MobileNetV2`, `EfficientNetB0`, `DenseNet121`, `ResNet50`, `ConvNeXt-Tiny`, and `VGG16` trained with a unified two-stage strategy (**Stage 1: Feature Extraction** with a frozen backbone followed by **Stage 2: Full Fine-Tuning** with cosine annealing), evaluated alongside **Grad-CAM** visual explanations.
+- **6 Pretrained Transfer Learning Architectures (CV Architecture Pool):** `MobileNetV2`, `EfficientNetB0`, `DenseNet121`, `ResNet50`, `ConvNeXt-Tiny`, and `VGG16` trained with a unified two-stage strategy (**Stage 1: Feature Extraction** with a frozen backbone followed by **Stage 2: Full Fine-Tuning** with differential learning rates and cosine annealing), evaluated alongside **Grad-CAM** visual explanations.
 
 ---
 
 ## Dataset & Fair Evaluation Protocol
-We use the **FER2013Plus** dataset (`35,485` grayscale `48×48` facial images across **8 emotion classes**: `anger`, `contempt`, `disgust`, `fear`, `happiness`, `neutral`, `sadness`, and `surprise`).
 
-To guarantee a fair, leakage-free comparison across all models:
-1. **Unified Stratified Split (`SEED = 42`):** 15% of the original training split is partitioned into a stratified validation set and saved to [`data/dataset_splits.csv`](data/dataset_splits.csv). Every model loads the exact same split.
-2. **Single-Pass Test Evaluation:** Model selection, learning-rate scheduling, and checkpointing rely strictly on the validation set (`val`); the `7,099`-image held-out test set (`test`) is evaluated once at the end.
+### Dataset Source
+We use the **FER2013Plus (FER+)** dataset — a community-cleaned relabeling of the original **FER2013** dataset by Microsoft Research ([microsoft/FERPlus](https://github.com/microsoft/FERPlus) / Kaggle FER2013Plus) that significantly reduces label noise and expands the task to **8 emotion classes**: `anger`, `contempt`, `disgust`, `fear`, `happiness`, `neutral`, `sadness`, and `surprise` (`35,485` grayscale `48×48` facial images in total).
+
+### Fair Comparison Rules
+To guarantee a fair, leakage-free benchmark across every team member's model:
+1. **Unified Stratified Split (`SEED = 42`):** 15% of the original training split is partitioned into a stratified validation set and exported to [`data/dataset_splits.csv`](data/dataset_splits.csv). Every model loads the exact same split.
+2. **Single-Pass Test Evaluation:** Model selection, learning-rate scheduling, early stopping, and checkpointing rely strictly on the validation set (`val`); the `7,099`-image held-out test set (`test`) is evaluated once at the end.
+3. **Comparable Training Budget & Seed:** All transfer learning models fix `SEED = 42`, use `batch_size = 64`, `AdamW` + `CosineAnnealingLR`, and follow the same two-stage budget (**Stage 1:** `5` epochs frozen backbone; **Stage 2:** up to `25` epochs full fine-tuning with early stopping `patience = 7`).
 
 | Split | Image Count | Share | Purpose |
 | :--- | :---: | :---: | :--- |
@@ -54,8 +59,8 @@ The dataset exhibits substantial class imbalance (e.g., `12,905` `neutral` vs. `
 ## Preprocessing Pipeline
 All models share a standardized OpenCV + PyTorch preprocessing pipeline:
 1. **Local Contrast Enhancement (OpenCV CLAHE):** Applied with `clipLimit=2.0` and `tileGridSize=(4, 4)` to sharpen subtle facial contours around the eyes, eyebrows, and mouth without amplifying background noise.
-2. **Resizing & Normalization:** Bicubic upscaling (`INTER_CUBIC`) to `96×96` (baselines) and `224×224` (pretrained backbones), converted to 3-channel RGB and normalized with ImageNet statistics (`mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`).
-3. **Training Augmentations (Train split only):** Random horizontal flip (`p=0.5`, never vertical), random affine transformations (rotation `±10°–12°`, translation `8%`, scale `0.9–1.1`), brightness/contrast jitter, and random erasing (`p=0.2`).
+2. **Resizing & Normalization:** Bicubic upscaling (`INTER_CUBIC`) to `96×96` (baselines) and `224×224` (pretrained backbones), converted to 3-channel RGB and normalized (`mean=[0.5, 0.5, 0.5]`, `std=[0.5, 0.5, 0.5]` for scratch baselines; ImageNet `mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]` for pretrained models).
+3. **Training Augmentations (Train split only):** Random horizontal flip (`p=0.5`, never vertical), random affine transformations (rotation `±12°–15°`, translation `8%`, scale `0.9–1.1`), brightness/contrast jitter (`0.25` for transfer models), and random erasing (`p=0.2–0.25`).
 4. **Imbalance & Regularization:** Dampened inverse class weights (`raw_weights ** 0.2`), `CrossEntropyLoss` with `label_smoothing=0.05–0.08`, `AdamW` optimizer, and `CosineAnnealingLR`.
 
 <p align="center">
@@ -73,20 +78,21 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 | **Custom CNN Baseline** | Scratch | 81.57% | 0.7205 | 0.6067 | 0.6244 | 4,820,936 | 18.43 | 1170.6 | 0.758 |
 | **MobileNetV2** *(Standard)* | Transfer (2-Stage FT) | 83.34% | 0.7621 | 0.6757 | 0.7077 | **2,234,120** | **8.76** | 1222.3 | **0.493** |
 | **MobileNetV2** *(+ TTA)* | Transfer (2-Stage FT) | 83.62% | — | — | 0.7115 | **2,234,120** | **8.76** | — | — |
-| **EfficientNetB0** | Transfer (2-Stage FT) | **84.38%** | **0.7785** | **0.6764** | **0.7135** | 4,017,796 | 15.62 | 1446.3 | 1.038 |
-| **DenseNet121** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~6.96M | *TBD* | *TBD* | *TBD* |
+| **EfficientNetB0** | Transfer (2-Stage FT) | 84.38% | **0.7785** | 0.6764 | 0.7135 | 4,017,796 | 15.62 | 1446.3 | 1.038 |
+| **DenseNet121** | Transfer (2-Stage FT) | **84.87%** | 0.7660 | **0.6945** | **0.7225** | 6,962,056 | 27.14 | 6807.4 | 4.087 |
 | **ResNet50** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~23.52M | *TBD* | *TBD* | *TBD* |
 | **ConvNeXt-Tiny** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~27.83M | *TBD* | *TBD* | *TBD* |
 | **VGG16** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~134.29M | *TBD* | *TBD* | *TBD* |
 
 ---
 
-## Key Findings & Analysis
+## Key Findings & Error Analysis
 - **Spatial Inductive Bias Matters (Baselines):** The VGG-style `Custom CNN` outperformed the `MLP Baseline` by **+27.17% in Test Accuracy** (`81.57%` vs. `54.40%`) and **+0.3617 in Macro F1** (`0.6244` vs. `0.2627`), while using **32% fewer parameters** (`4.82M` vs. `7.11M`). Flattening facial images into 1D vectors destroys critical spatial relationships between eyes, eyebrows, and mouth corners.
-- **Accuracy vs. Efficiency Trade-Off (`EfficientNetB0` vs. `MobileNetV2`):**
-  - **Best Overall Accuracy:** `EfficientNetB0` achieved the highest performance across all metrics (**84.38% Accuracy**, **0.7135 Macro F1**), excelling on `happiness` (`F1 = 0.9275`), `neutral` (`0.8624`), and `surprise` (`0.8617`).
-  - **Best Edge / Real-Time Efficiency:** `MobileNetV2` reached **83.34% Accuracy** (`83.62%` with Test-Time Augmentation) with nearly half the parameters (**2.23M**, **8.76 MB**) and **2.1× faster inference** (**0.493 ms/img**), making it ideal for real-time webcam deployment.
-- **Minority-Class Bottleneck:** Across all models, performance drops on severely underrepresented classes (`contempt`: 51 test images, `disgust`: 57 test images, `fear`: 167 test images), where subtle facial cues overlap with `anger` and `sadness`.
+- **Accuracy vs. Size vs. Speed Trade-Off (`DenseNet121` vs. `EfficientNetB0` vs. `MobileNetV2`):**
+  - **Best Overall Accuracy & Macro F1 (so far):** `DenseNet121` leads with **84.87% Test Accuracy** and **0.7225 Macro F1** (`0.6945` Macro Recall), though at higher training (`6807.4 s`) and inference (`4.087 ms/img`) cost.
+  - **Best Accuracy-to-Speed Balance:** `EfficientNetB0` achieves **84.38% Accuracy** and **0.7135 Macro F1** (`0.7785` Macro Precision) with `4.02M` parameters (`15.62 MB`) and `1.038 ms/img` latency (~4× faster than `DenseNet121`).
+  - **Best Edge / Real-Time Efficiency:** `MobileNetV2` reaches **83.34% Accuracy** (`83.62%` with Horizontal-Flip TTA) with only **2.23M parameters** (**8.76 MB**) and **0.493 ms/img** inference, making it ideal for real-time webcam deployment and quantization.
+- **Error Analysis & Minority-Class Bottleneck:** Across all evaluated models, confusion matrices show the sharpest performance drop on severely underrepresented classes (`contempt`: 51 test images, `disgust`: 57 test images, `fear`: 167 test images), where subtle facial cues frequently overlap with `anger`, `sadness`, and `neutral`.
 
 ### Confusion Matrices
 <p align="center">
@@ -96,6 +102,9 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 <p align="center">
   <img src="docs/mobilenetv2_confusion_matrix.png" alt="MobileNetV2 Confusion Matrix" width="48%"/>
   <img src="docs/efficientnetb0_confusion_matrix.png" alt="EfficientNetB0 Confusion Matrix" width="48%"/>
+</p>
+<p align="center">
+  <img src="docs/densenet121_confusion_matrix.png" alt="DenseNet121 Confusion Matrix" width="48%"/>
 </p>
 
 ### Training & Validation Curves
@@ -107,13 +116,16 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 ---
 
 ## Explainability (Grad-CAM)
-Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the final convolutional layers confirms that both `MobileNetV2` and `EfficientNetB0` attend to expression-defining facial landmarks (eyes, eyebrows, nose bridge, and mouth corners) on correct predictions, while errors primarily occur on ambiguous expressions, occlusions, or non-frontal poses.
+Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the final convolutional layers confirms that both `MobileNetV2` and `EfficientNetB0` attend to expression-defining facial landmarks (eyes, eyebrows, nose bridge, and mouth corners) on correct predictions, while misclassifications primarily occur on ambiguous expressions, partial occlusions, or non-frontal poses.
 
 <p align="center">
   <img src="docs/mobilenetv2_gradcam.png" alt="MobileNetV2 Grad-CAM" width="90%"/>
 </p>
 <p align="center">
   <img src="docs/efficientnetb0_gradcam.png" alt="EfficientNetB0 Grad-CAM" width="90%"/>
+</p>
+<p align="center">
+  <img src="docs/densenet121_gradcam.png" alt="DenseNet121 Grad-CAM" width="90%"/>
 </p>
 
 ---
@@ -122,7 +134,7 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 
 ```text
 .
-├── api/                                               # FastAPI backend, frontend & real-time webcam client
+├── api/                                               # FastAPI backend, frontend & real-time webcam client (bonus)
 ├── data/
 │   ├── fer2013plus/                                   # Local dataset directory (gitignored)
 │   ├── dataset_splits.csv                             # Unified stratified train/val/test splits (SEED=42)
@@ -131,6 +143,7 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 │   ├── baseline_results.csv                           # Exported MLP & Custom CNN metrics
 │   ├── mobilenetv2_results.csv                        # Exported MobileNetV2 metrics
 │   ├── efficientnetb0_results.csv                     # Exported EfficientNetB0 metrics
+│   ├── densenet121_results.csv                        # Exported DenseNet121 metrics
 │   ├── class_distribution.png                         # Split-wise emotion distribution plot
 │   ├── sample_images.png                              # Sample 48x48 faces per class
 │   ├── opencv_clahe_comparison.png                    # Original vs. CLAHE visual comparison
@@ -141,12 +154,110 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 │   ├── mobilenetv2_gradcam.png
 │   ├── efficientnetb0_training_curves.png
 │   ├── efficientnetb0_confusion_matrix.png
-│   └── efficientnetb0_gradcam.png
-├── models/                                            # Saved PyTorch checkpoints (.pth, gitignored)
+│   ├── efficientnetb0_gradcam.png
+│   ├── densenet121_confusion_matrix.png
+│   └── densenet121_gradcam.png
+├── models/
+│   ├── README.md                                      # Model checkpoint table & GitHub Release download links
+│   ├── download_models.py                             # Automated script to fetch .pth checkpoints
+│   └── *.pth / *.7z                                   # Trained weights (gitignored; hosted on GitHub Releases)
 ├── notebooks/
-│   ├── 00_eda_preprocessing_baselines.ipynb
-│   ├── 01_model_mobilenetv2.ipynb
-│   └── 02_efficientnetb0_fer2013plus_colab.ipynb
+│   ├── 00_eda_preprocessing_baselines.ipynb           # Shared EDA, CLAHE preprocessing & MLP/CNN baselines
+│   ├── 01_model_mobilenetv2.ipynb                     # MobileNetV2 2-stage transfer learning + Grad-CAM
+│   ├── 02_efficientnetb0_fer2013plus_colab.ipynb      # EfficientNetB0 2-stage transfer learning + Grad-CAM
+│   ├── 03_DENSE NET 121.IPYNB                         # DenseNet121 2-stage transfer learning + Grad-CAM
+│   └── 04_model_resnet50.ipynb                        # ResNet50 transfer learning notebook (in progress)
 ├── .gitignore
 ├── requirements.txt
 └── README.md
+```
+
+---
+
+## Saved Models
+Trained PyTorch checkpoints (`*.pth`) are excluded from Git tracking via `.gitignore` to keep the repository lightweight and avoid GitHub's 100 MB file limit. All checkpoints are hosted on **GitHub Releases** ([`v1.0-models`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/tag/v1.0-models)) and documented in [`models/README.md`](models/README.md):
+
+- **Download automatically into `models/`:**
+  ```bash
+  python models/download_models.py
+  ```
+- **Direct Download Links (`v1.0-models`):**
+  - [`mlp_baseline_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/mlp_baseline_best.pth) (`27.14 MB`)
+  - [`custom_cnn_baseline_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/custom_cnn_baseline_best.pth) (`18.43 MB`)
+  - [`mobilenetv2_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/mobilenetv2_best.pth) (`8.76 MB`)
+  - [`efficientnetb0_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/efficientnetb0_best.pth) (`15.62 MB`)
+  - [`densenet121_best.7z`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/densenet121_best.7z) (`24.76 MB` archive / `27.14 MB` extracted)
+  - *(Remaining model checkpoints will be attached to the release upon completion)*
+
+---
+
+## Team Roles & Architecture Assignments
+
+> Fill in each team member's name and university ID before final submission. Every team member contributes with their own commits on GitHub.
+
+| # | Team Member (Name / ID) | Primary Role | Assigned Model | Status |
+| :---: | :--- | :--- | :--- | :---: |
+| 1 | *[Member 1 Name — ID]* | Data acquisition, EDA, preprocessing & baselines | `MobileNetV2` (+ Baselines) | Done |
+| 2 | *[Member 2 Name — ID]* | Model building & training | `EfficientNetB0` | Done |
+| 3 | *[Member 3 Name — ID]* | Model building & evaluation | `DenseNet121` | Done |
+| 4 | *[Member 4 Name — ID]* | Evaluation, visualization & explainability | `ResNet50` | In Progress |
+| 5 | *[Member 5 Name — ID]* | Documentation, report writing & GitHub management | `ConvNeXt-Tiny` | Pending |
+| 6 | *[Member 6 Name — ID]* | Bonus features (FastAPI, frontend, real-time, quantization) | `VGG16` | Pending |
+
+---
+
+## Setup & Usage
+
+### 1. Clone the Repository & Install Dependencies
+```bash
+git clone https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013.git
+cd facial-emotion-recognition-fer2013
+
+python -m venv .venv
+# Windows (PowerShell):
+.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+*(For CUDA GPU acceleration, install the matching PyTorch build from [pytorch.org](https://pytorch.org/get-started/locally/).)*
+
+### 2. Prepare the Dataset
+1. Download the **FER2013Plus** dataset (`train/` and `test/` class folders for the 8 emotion classes) and place it at:
+   ```text
+   data/fer2013plus/fer2013/
+   ├── train/{anger,contempt,disgust,fear,happiness,neutral,sadness,surprise}/
+   └── test/{anger,contempt,disgust,fear,happiness,neutral,sadness,surprise}/
+   ```
+2. Use the provided [`data/dataset_splits.csv`](data/dataset_splits.csv) so all experiments share the exact same `train / val / test` split (`SEED = 42`).
+
+### 3. Run the Notebooks
+Launch Jupyter and execute the notebooks in order:
+```bash
+jupyter notebook
+```
+1. `notebooks/00_eda_preprocessing_baselines.ipynb` — Dataset inspection, EDA plots, OpenCV CLAHE demo, `MLP` and `Custom CNN` baselines.
+2. `notebooks/01_model_mobilenetv2.ipynb` — `MobileNetV2` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
+3. `notebooks/02_efficientnetb0_fer2013plus_colab.ipynb` — `EfficientNetB0` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
+
+### 4. Run the FastAPI Backend (Bonus — Coming Soon)
+Once the FastAPI bonus service is added under `api/`:
+```bash
+uvicorn api.app:app --host 127.0.0.1 --port 8000 --reload
+```
+Then open Swagger UI at `http://127.0.0.1:8000/docs` to test `/health` and `/predict`.
+
+---
+
+## Roadmap & Bonus Features
+- [x] Unified stratified split (`dataset_splits.csv`, `SEED = 42`) & EDA
+- [x] OpenCV CLAHE preprocessing & augmentation pipeline
+- [x] Scratch baselines (`MLP` & `Custom CNN`)
+- [x] `MobileNetV2`, `EfficientNetB0`, & `DenseNet121` transfer learning + Grad-CAM
+- [ ] Remaining pretrained models (`ResNet50` execution/results, `ConvNeXt-Tiny`, `VGG16`)
+- [ ] Final cross-model comparison charts & full error analysis
+- [ ] **Bonus (+1 pt):** Model Quantization / ONNX export (size, speed & accuracy benchmark)
+- [ ] **Bonus (+1 pt):** FastAPI backend (`api/app.py` — startup loading, model selector, top-3 predictions, Swagger UI)
+- [ ] **Bonus (+1 pt):** Small frontend (Streamlit / Gradio / HTML)
+- [ ] **Bonus (+2 pts):** Real-time webcam emotion recognition client
