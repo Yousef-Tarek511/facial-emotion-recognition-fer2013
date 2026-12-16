@@ -70,7 +70,7 @@ All models share a standardized OpenCV + PyTorch preprocessing pipeline:
 ---
 
 ## Model Comparison Benchmark
-All models are evaluated on the exact same `7,099`-image FER2013Plus held-out test set (`SEED = 42`). Baselines, `MobileNetV2`, and `EfficientNetB0` were trained/benchmarked on an NVIDIA GeForce RTX 4060 Laptop GPU (`batch_size = 64`), while `DenseNet121` was trained/benchmarked on an NVIDIA GeForce RTX 2050 (`batch_size = 32`).
+All models are evaluated on the exact same `7,099`-image FER2013Plus held-out test set (`SEED = 42`). Baselines, `MobileNetV2`, `EfficientNetB0`, and `ResNet50` were trained/benchmarked on an NVIDIA GeForce RTX 4060 Laptop GPU (`batch_size = 64`), while `DenseNet121` was trained/benchmarked on an NVIDIA GeForce RTX 2050 (`batch_size = 32`).
 
 | Model | Type | Test Accuracy | Macro Precision | Macro Recall | Macro F1 | Parameters | Size (MB) | Train Time (s) | Inference (ms/img) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -80,17 +80,21 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 | **MobileNetV2** *(+ TTA)* | Transfer (2-Stage FT) | 83.62% | — | — | 0.7115 | **2,234,120** | **8.76** | — | — |
 | **EfficientNetB0** | Transfer (2-Stage FT) | 84.38% | **0.7785** | 0.6764 | 0.7135 | 4,017,796 | 15.62 | 1446.3 | 1.038 |
 | **DenseNet121** | Transfer (2-Stage FT) | **84.87%** | 0.7660 | **0.6945** | **0.7225** | 6,962,056 | 27.14 | 6807.4 | 4.087 |
-| **ResNet50** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~23.52M | *TBD* | *TBD* | *TBD* |
+| **ResNet50** *(Standard)* | Transfer (2-Stage FT) | 83.91% | 0.7461 | 0.6674 | 0.6965 | 24,562,248 | 94.01 | 5484.3 | 7.400\* |
+| **ResNet50** *(+ TTA)* | Transfer (2-Stage FT) | 84.53% | 0.7687 | 0.6731 | 0.7069 | 24,562,248 | 94.01 | — | 14.801\* |
 | **ConvNeXt-Tiny** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~27.83M | *TBD* | *TBD* | *TBD* |
 | **VGG16** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~134.29M | *TBD* | *TBD* | *TBD* |
+
+*\*`ResNet50` batched latency includes on-the-fly disk I/O + OpenCV CLAHE (`5.447 ms/img` pure GPU single-image forward pass).*
 
 ---
 
 ## Key Findings & Error Analysis
 - **Spatial Inductive Bias Matters (Baselines):** The VGG-style `Custom CNN` outperformed the `MLP Baseline` by **+27.17% in Test Accuracy** (`81.57%` vs. `54.40%`) and **+0.3617 in Macro F1** (`0.6244` vs. `0.2627`), while using **32% fewer parameters** (`4.82M` vs. `7.11M`). Flattening facial images into 1D vectors destroys critical spatial relationships between eyes, eyebrows, and mouth corners.
-- **Accuracy vs. Size vs. Speed Trade-Off (`DenseNet121` vs. `EfficientNetB0` vs. `MobileNetV2`):**
-  - **Best Overall Accuracy & Macro F1 (so far):** `DenseNet121` leads with **84.87% Test Accuracy** and **0.7225 Macro F1** (`0.6945` Macro Recall), though at higher training (`6807.4 s`) and inference (`4.087 ms/img`) cost.
-  - **Best Accuracy-to-Speed Balance:** `EfficientNetB0` achieves **84.38% Accuracy** and **0.7135 Macro F1** (`0.7785` Macro Precision) with `4.02M` parameters (`15.62 MB`) and `1.038 ms/img` latency (~4× faster than `DenseNet121`).
+- **Accuracy vs. Size vs. Speed Trade-Off (`DenseNet121` vs. `EfficientNetB0` vs. `ResNet50` vs. `MobileNetV2`):**
+  - **Best Overall Accuracy & Macro F1 (so far):** `DenseNet121` leads with **84.87% Test Accuracy** and **0.7225 Macro F1** (`0.6945` Macro Recall), demonstrating the benefit of dense feature reuse across `6.96M` parameters (`27.14 MB`).
+  - **Best Accuracy-to-Speed Balance:** `EfficientNetB0` achieves **84.38% Accuracy** and **0.7135 Macro F1** (`0.7785` Macro Precision) with `4.02M` parameters (`15.62 MB`) and `1.038 ms/img` latency.
+  - **High-Capacity Residual Network (`ResNet50`):** Reached **83.91% Standard Accuracy** (**84.53%** with Horizontal-Flip TTA, `0.7069` TTA Macro F1), outperforming `Custom CNN` and `MobileNetV2`, but its **24.56M parameters** (**94.01 MB**) exhibited higher training-to-validation overfitting (`98.48%` train vs. `84.81%` val) on low-resolution `48×48` faces without surpassing compact `EfficientNetB0` or `DenseNet121` in Macro F1.
   - **Best Edge / Real-Time Efficiency:** `MobileNetV2` reaches **83.34% Accuracy** (`83.62%` with Horizontal-Flip TTA) with only **2.23M parameters** (**8.76 MB**) and **0.493 ms/img** inference, making it ideal for real-time webcam deployment and quantization.
 - **Error Analysis & Minority-Class Bottleneck:** Across all evaluated models, confusion matrices show the sharpest performance drop on severely underrepresented classes (`contempt`: 51 test images, `disgust`: 57 test images, `fear`: 167 test images), where subtle facial cues frequently overlap with `anger`, `sadness`, and `neutral`.
 
@@ -105,6 +109,7 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 </p>
 <p align="center">
   <img src="docs/densenet121_confusion_matrix.png" alt="DenseNet121 Confusion Matrix" width="48%"/>
+  <img src="docs/resnet50_confusion_matrix.png" alt="ResNet50 Confusion Matrix" width="48%"/>
 </p>
 
 ### Training & Validation Curves
@@ -112,11 +117,14 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
   <img src="docs/mobilenetv2_training_curves.png" alt="MobileNetV2 Training Curves" width="48%"/>
   <img src="docs/efficientnetb0_training_curves.png" alt="EfficientNetB0 Training Curves" width="48%"/>
 </p>
+<p align="center">
+  <img src="docs/resnet50_training_curves.png" alt="ResNet50 Training Curves" width="85%"/>
+</p>
 
 ---
 
 ## Explainability (Grad-CAM)
-Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the final convolutional layers confirms that both `MobileNetV2` and `EfficientNetB0` attend to expression-defining facial landmarks (eyes, eyebrows, nose bridge, and mouth corners) on correct predictions, while misclassifications primarily occur on ambiguous expressions, partial occlusions, or non-frontal poses.
+Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the final convolutional layers confirms that `MobileNetV2`, `EfficientNetB0`, `DenseNet121`, and `ResNet50` all attend to expression-defining facial landmarks (eyes, eyebrows, nose bridge, and mouth corners) on correct predictions, while misclassifications primarily occur on ambiguous expressions, partial occlusions, or non-frontal poses.
 
 <p align="center">
   <img src="docs/mobilenetv2_gradcam.png" alt="MobileNetV2 Grad-CAM" width="90%"/>
@@ -126,6 +134,9 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 </p>
 <p align="center">
   <img src="docs/densenet121_gradcam.png" alt="DenseNet121 Grad-CAM" width="90%"/>
+</p>
+<p align="center">
+  <img src="docs/resnet50_gradcam.png" alt="ResNet50 Grad-CAM" width="90%"/>
 </p>
 
 ---
@@ -144,6 +155,7 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 │   ├── mobilenetv2_results.csv                        # Exported MobileNetV2 metrics
 │   ├── efficientnetb0_results.csv                     # Exported EfficientNetB0 metrics
 │   ├── densenet121_results.csv                        # Exported DenseNet121 metrics
+│   ├── resnet50_results.csv                           # Exported ResNet50 metrics
 │   ├── class_distribution.png                         # Split-wise emotion distribution plot
 │   ├── sample_images.png                              # Sample 48x48 faces per class
 │   ├── opencv_clahe_comparison.png                    # Original vs. CLAHE visual comparison
@@ -156,7 +168,10 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 │   ├── efficientnetb0_confusion_matrix.png
 │   ├── efficientnetb0_gradcam.png
 │   ├── densenet121_confusion_matrix.png
-│   └── densenet121_gradcam.png
+│   ├── densenet121_gradcam.png
+│   ├── resnet50_training_curves.png
+│   ├── resnet50_confusion_matrix.png
+│   └── resnet50_gradcam.png
 ├── models/
 │   ├── README.md                                      # Model checkpoint table & GitHub Release download links
 │   ├── download_models.py                             # Automated script to fetch .pth checkpoints
@@ -165,8 +180,8 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 │   ├── 00_eda_preprocessing_baselines.ipynb           # Shared EDA, CLAHE preprocessing & MLP/CNN baselines
 │   ├── 01_model_mobilenetv2.ipynb                     # MobileNetV2 2-stage transfer learning + Grad-CAM
 │   ├── 02_efficientnetb0_fer2013plus_colab.ipynb      # EfficientNetB0 2-stage transfer learning + Grad-CAM
-│   ├── 03_DENSE NET 121.IPYNB                         # DenseNet121 2-stage transfer learning + Grad-CAM
-│   └── 04_model_resnet50.ipynb                        # ResNet50 transfer learning notebook (in progress)
+│   ├── 03_model_densenet121.ipynb                     # DenseNet121 2-stage transfer learning + Grad-CAM
+│   └── 04_model_resnet50.ipynb                        # ResNet50 2-stage transfer learning + TTA + Grad-CAM
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -187,6 +202,7 @@ Trained PyTorch checkpoints (`*.pth`) are excluded from Git tracking via `.gitig
   - [`mobilenetv2_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/mobilenetv2_best.pth) (`8.76 MB`)
   - [`efficientnetb0_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/efficientnetb0_best.pth) (`15.62 MB`)
   - [`densenet121_best.7z`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/densenet121_best.7z) (`24.76 MB` archive / `27.14 MB` extracted)
+  - [`resnet50_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/resnet50_best.pth) (`94.01 MB`)
   - *(Remaining model checkpoints will be attached to the release upon completion)*
 
 ---
@@ -200,7 +216,7 @@ Trained PyTorch checkpoints (`*.pth`) are excluded from Git tracking via `.gitig
 | 1 | *[Member 1 Name — ID]* | Data acquisition, EDA, preprocessing & baselines | `MobileNetV2` (+ Baselines) | Done |
 | 2 | *[Member 2 Name — ID]* | Model building & training | `EfficientNetB0` | Done |
 | 3 | *[Member 3 Name — ID]* | Model building & evaluation | `DenseNet121` | Done |
-| 4 | *[Member 4 Name — ID]* | Evaluation, visualization & explainability | `ResNet50` | In Progress |
+| 4 | *[Member 4 Name — ID]* | Evaluation, visualization & explainability | `ResNet50` | Done |
 | 5 | *[Member 5 Name — ID]* | Documentation, report writing & GitHub management | `ConvNeXt-Tiny` | Pending |
 | 6 | *[Member 6 Name — ID]* | Bonus features (FastAPI, frontend, real-time, quantization) | `VGG16` | Pending |
 
@@ -240,6 +256,8 @@ jupyter notebook
 1. `notebooks/00_eda_preprocessing_baselines.ipynb` — Dataset inspection, EDA plots, OpenCV CLAHE demo, `MLP` and `Custom CNN` baselines.
 2. `notebooks/01_model_mobilenetv2.ipynb` — `MobileNetV2` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
 3. `notebooks/02_efficientnetb0_fer2013plus_colab.ipynb` — `EfficientNetB0` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
+4. `notebooks/03_model_densenet121.ipynb` — `DenseNet121` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
+5. `notebooks/04_model_resnet50.ipynb` — `ResNet50` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
 
 ### 4. Run the FastAPI Backend (Bonus — Coming Soon)
 Once the FastAPI bonus service is added under `api/`:
@@ -254,8 +272,8 @@ Then open Swagger UI at `http://127.0.0.1:8000/docs` to test `/health` and `/pre
 - [x] Unified stratified split (`dataset_splits.csv`, `SEED = 42`) & EDA
 - [x] OpenCV CLAHE preprocessing & augmentation pipeline
 - [x] Scratch baselines (`MLP` & `Custom CNN`)
-- [x] `MobileNetV2`, `EfficientNetB0`, & `DenseNet121` transfer learning + Grad-CAM
-- [ ] Remaining pretrained models (`ResNet50` execution/results, `ConvNeXt-Tiny`, `VGG16`)
+- [x] `MobileNetV2`, `EfficientNetB0`, `DenseNet121`, & `ResNet50` transfer learning + Grad-CAM
+- [ ] Remaining pretrained models (`ConvNeXt-Tiny`, `VGG16`)
 - [ ] Final cross-model comparison charts & full error analysis
 - [ ] **Bonus (+1 pt):** Model Quantization / ONNX export (size, speed & accuracy benchmark)
 - [ ] **Bonus (+1 pt):** FastAPI backend (`api/app.py` — startup loading, model selector, top-3 predictions, Swagger UI)

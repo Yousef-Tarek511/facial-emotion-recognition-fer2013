@@ -2,12 +2,12 @@
 data/fer2013plus/
 
 # Trained model weights & archives (too large for Git; hosted on GitHub Releases)
-models/*.pth
-models/*.pt
-models/*.7z
-models/*.zip
-models/*.onnx
-models/*.tflite
+models/**/*.pth
+models/**/*.pt
+models/**/*.7z
+models/**/*.zip
+models/**/*.onnx
+models/**/*.tflite
 *.ckpt
 
 # Python & Jupyter cache

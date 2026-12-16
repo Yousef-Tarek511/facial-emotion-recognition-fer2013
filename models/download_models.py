@@ -17,6 +17,7 @@ MODEL_FILES = {
     "mobilenetv2": "mobilenetv2_best.pth",
     "efficientnetb0": "efficientnetb0_best.pth",
     "densenet121": "densenet121_best.7z",
+    "resnet50": "resnet50_best.pth",
 }
 
 
