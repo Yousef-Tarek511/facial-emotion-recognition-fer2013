@@ -70,7 +70,7 @@ All models share a standardized OpenCV + PyTorch preprocessing pipeline:
 ---
 
 ## Model Comparison Benchmark
-All models are evaluated on the exact same `7,099`-image FER2013Plus held-out test set (`SEED = 42`). Baselines, `MobileNetV2`, `EfficientNetB0`, and `ResNet50` were trained/benchmarked on an NVIDIA GeForce RTX 4060 Laptop GPU (`batch_size = 64`), `DenseNet121` on an NVIDIA GeForce RTX 2050 (`batch_size = 32`), and `ConvNeXt-Tiny` (`batch_size = 32`) & `VGG16` (`batch_size = 16`, test batch `64`) on a Google Colab NVIDIA Tesla T4 GPU.
+All models are evaluated on the exact same `7,099`-image FER2013Plus held-out test set (`SEED = 42`). Baselines, `MobileNetV2`, `EfficientNetB0`, `ResNet50`, `ConvNeXt-Tiny`, and `VGG16` were all trained/benchmarked on an **NVIDIA GeForce RTX 4060 Laptop GPU**, while `DenseNet121` was trained/benchmarked on an **NVIDIA GeForce RTX 2050** (`batch_size = 32`).
 
 | Model | Type | Test Accuracy | Macro Precision | Macro Recall | Macro F1 | Parameters | Size (MB) | Train Time (s) | Inference (ms/img) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -78,14 +78,15 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 | **Custom CNN Baseline** | Scratch | 81.57% | 0.7205 | 0.6067 | 0.6244 | 4,820,936 | 18.43 | 1170.6 | 0.758 |
 | **MobileNetV2** *(Standard)* | Transfer (2-Stage FT) | 83.34% | 0.7621 | 0.6757 | 0.7077 | **2,234,120** | **8.76** | 1222.3 | **0.493** |
 | **MobileNetV2** *(+ TTA)* | Transfer (2-Stage FT) | 83.62% | 0.7651 | 0.6787 | 0.7115 | **2,234,120** | **8.76** | 1222.3 | 0.766 |
-| **EfficientNetB0** | Transfer (2-Stage FT) | 84.38% | **0.7785** | 0.6764 | 0.7135 | 4,017,796 | 15.62 | 1446.3 | 1.038 |
-| **DenseNet121** | Transfer (2-Stage FT) | **84.87%** | 0.7660 | **0.6945** | **0.7225** | 6,962,056 | 27.14 | 6807.4 | 4.087 |
+| **EfficientNetB0** | Transfer (2-Stage FT) | 84.38% | 0.7785 | 0.6764 | 0.7135 | 4,017,796 | 15.62 | 1446.3 | 1.038 |
+| **DenseNet121** | Transfer (2-Stage FT) | 84.87% | 0.7660 | **0.6945** | 0.7225 | 6,962,056 | 27.14 | 6807.4 | 4.087 |
 | **ResNet50** *(Standard)* | Transfer (2-Stage FT) | 83.91% | 0.7461 | 0.6674 | 0.6965 | 24,562,248 | 94.01 | 5484.3 | 7.400\* |
 | **ResNet50** *(+ TTA)* | Transfer (2-Stage FT) | 84.53% | 0.7687 | 0.6731 | 0.7069 | 24,562,248 | 94.01 | 5484.3 | 14.801\* |
-| **ConvNeXt-Tiny** *(Standard)* | Transfer (2-Stage FT) | 84.83% | 0.7607 | 0.6836 | 0.7135 | 27,826,280 | 106.21 | 10177.7 | 5.666 |
-| **VGG16** | Transfer (2-Stage FT) | 81.72% | 0.7229 | 0.6347 | 0.6616 | 134,293,320 | 512.29 | 7223.5 | 4.496 |
+| **ConvNeXt-Tiny** *(Standard)* | Transfer (2-Stage FT) | 85.14% | 0.7822 | 0.6812 | 0.7182 | 27,826,280 | 106.21 | 1584.1 | 1.198 |
+| **ConvNeXt-Tiny** *(+ TTA)* | Transfer (2-Stage FT) | **85.31%** | **0.7896** | 0.6891 | **0.7268** | 27,826,280 | 106.21 | 1584.1 | 2.247 |
+| **VGG16** | Transfer (2-Stage FT) | 81.39% | 0.7072 | 0.6357 | 0.6536 | 134,293,320 | 512.29 | 3813.9 | 3.359 |
 
-*\*Notes: `ResNet50` batched latency includes on-the-fly disk I/O + OpenCV CLAHE (`5.447 ms/img` pure GPU single-image forward pass). `ConvNeXt-Tiny` also achieved **85.01% Test Accuracy** (`0.7133` Macro F1) with Horizontal-Flip TTA (see [`05_model_convnext_tiny.ipynb`](notebooks/05_model_convnext_tiny.ipynb)).*
+*\*Note: `ResNet50` batched latency includes on-the-fly disk I/O + OpenCV CLAHE (`5.447 ms/img` pure GPU single-image forward pass).*
 
 <p align="center">
   <img src="docs/model_comparison.png" alt="Complete 8-Model Benchmark Comparison" width="100%"/>
@@ -96,11 +97,11 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 ## Key Findings & Error Analysis
 - **Spatial Inductive Bias Matters (Baselines):** The VGG-style `Custom CNN` outperformed the `MLP Baseline` by **+27.17% in Test Accuracy** (`81.57%` vs. `54.40%`) and **+0.3617 in Macro F1** (`0.6244` vs. `0.2627`), while using **32% fewer parameters** (`4.82M` vs. `7.11M`). Flattening facial images into 1D vectors destroys critical spatial relationships between eyes, eyebrows, and mouth corners.
 - **Which Model Is Best & Why (Accuracy vs. Size vs. Speed Trade-Offs):**
-  - **Best Overall Performance (`DenseNet121`):** Leads all models in single-pass **Test Accuracy (84.87%)**, **Macro Recall (0.6945)**, and **Macro F1 (0.7225)** with a compact **6.96M-parameter (27.14 MB)** footprint. Dense feature reuse preserves fine-grained low-level facial edges alongside high-level expression semantics, helping most on minority emotions.
-  - **Highest TTA Peak (`ConvNeXt-Tiny`):** Virtually tied for #1 in standard accuracy (**84.83%**, `0.7135` Macro F1) and achieved the highest overall test accuracy with Horizontal-Flip TTA (**85.01%**), excelling on `anger` (`0.8054` F1), `neutral` (`0.8698`), and `surprise` (`0.8685`), though at `4×` the size of `DenseNet121` (**27.83M params, 106.21 MB**).
-  - **Best Accuracy-to-Efficiency Balance (`EfficientNetB0`):** Delivers **84.38% Accuracy**, **0.7135 Macro F1**, and the highest **Macro Precision (0.7785)** in just **4.02M parameters (15.62 MB)** and **1.038 ms/img** inference—within `0.49%` of #1 at nearly half the size of `DenseNet121` and `1/7` the size of `ConvNeXt-Tiny`.
-  - **Best Edge / Real-Time Efficiency (`MobileNetV2`):** Reaches **83.34% Accuracy** (**83.62%** TTA, `0.7115` F1) in only **2.23M parameters (8.76 MB)** and **0.493 ms/img**, making it the fastest and smallest model for low-latency webcam deployment.
-  - **Diminishing Returns of Parameter Bloat (`ResNet50` & `VGG16`):** `ResNet50` (**24.56M, 94.01 MB**) reached `83.91%` (`84.53%` TTA) with sharper train–val overfitting (`98.48%` vs. `84.81%`), while `VGG16` (**134.29M, 512.29 MB** — `58×` larger than `MobileNetV2`) reached only **81.72% Accuracy / 0.6616 Macro F1**, barely beating the `18.43 MB` scratch `Custom CNN` (`81.57%`). Heavy fully-connected heads add massive storage/compute cost without improving generalization on `48×48` grayscale faces.
+  - **Best Overall Accuracy & TTA Champion (`ConvNeXt-Tiny`):** Achieved the highest overall **Test Accuracy (85.14% Standard / 85.31% + TTA)**, **Macro Precision (0.7822 / 0.7896 TTA)**, and **TTA Macro F1 (0.7268)**, while running at a fast **1.198 ms/img** (`1,584.1 s` total training on RTX 4060 with GPU-side batch resizing + AMP). Its trade-off is checkpoint size (**27.83M params, 106.21 MB**).
+  - **Best Compact High-Accuracy Model (`DenseNet121`):** Achieved the highest single-pass **Macro Recall (0.6945)** and **single-pass Macro F1 (0.7225)** alongside **84.87% Test Accuracy** in a compact **6.96M-parameter (27.14 MB)** footprint (`4×` smaller than `ConvNeXt-Tiny`).
+  - **Best Accuracy-to-Efficiency Balance (`EfficientNetB0`):** Delivers **84.38% Accuracy**, **0.7135 Macro F1**, and **0.7785 Macro Precision** in just **4.02M parameters (15.62 MB)** and **1.038 ms/img** inference—within `0.76%` of #1 at `1/7` the size of `ConvNeXt-Tiny`.
+  - **Best Edge / Real-Time Efficiency (`MobileNetV2`):** Reaches **83.34% Accuracy** (**83.62%** TTA, `0.7115` F1) in only **2.23M parameters (8.76 MB)** and **0.493 ms/img**, making it the fastest and smallest model for real-time webcam deployment.
+  - **Diminishing Returns of Parameter Bloat (`ResNet50` & `VGG16`):** `ResNet50` (**24.56M, 94.01 MB**) reached `83.91%` (`84.53%` TTA) with sharper train–val overfitting (`98.48%` vs. `84.81%`), while `VGG16` (**134.29M, 512.29 MB** — `58×` larger than `MobileNetV2`) reached **81.39% Accuracy / 0.6536 Macro F1**, slightly trailing the `18.43 MB` scratch `Custom CNN` (`81.57%`) in accuracy while marginally improving Macro F1 (`+0.0292`). Heavy fully-connected heads add massive storage/compute cost without improving generalization on `48×48` grayscale faces.
 - **Error Analysis & Minority-Class Bottleneck:** Across all evaluated models, confusion matrices show the sharpest performance drop on severely underrepresented classes (`contempt`: 51 test images, `disgust`: 57 test images, `fear`: 167 test images), where subtle facial cues frequently overlap with `anger`, `sadness`, and `neutral`.
 
 ### Confusion Matrices
@@ -208,7 +209,7 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 ├── notebooks/
 │   ├── 00_eda_preprocessing_baselines.ipynb           # Shared EDA, CLAHE preprocessing & MLP/CNN baselines
 │   ├── 01_model_mobilenetv2.ipynb                     # MobileNetV2 2-stage transfer learning + Grad-CAM
-│   ├── 02_efficientnetb0_fer2013plus_colab.ipynb      # EfficientNetB0 2-stage transfer learning + Grad-CAM
+│   ├── 02_model_efficientnetb0.ipynb                  # EfficientNetB0 2-stage transfer learning + Grad-CAM
 │   ├── 03_model_densenet121.ipynb                     # DenseNet121 2-stage transfer learning + Grad-CAM
 │   ├── 04_model_resnet50.ipynb                        # ResNet50 2-stage transfer learning + TTA + Grad-CAM
 │   ├── 05_model_convnext_tiny.ipynb                   # ConvNeXt-Tiny 2-stage transfer learning + TTA + Grad-CAM
@@ -287,7 +288,7 @@ jupyter notebook
 ```
 1. `notebooks/00_eda_preprocessing_baselines.ipynb` — Dataset inspection, EDA plots, OpenCV CLAHE demo, `MLP` and `Custom CNN` baselines.
 2. `notebooks/01_model_mobilenetv2.ipynb` — `MobileNetV2` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
-3. `notebooks/02_efficientnetb0_fer2013plus_colab.ipynb` — `EfficientNetB0` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
+3. `notebooks/02_model_efficientnetb0.ipynb` — `EfficientNetB0` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
 4. `notebooks/03_model_densenet121.ipynb` — `DenseNet121` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
 5. `notebooks/04_model_resnet50.ipynb` — `ResNet50` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
 6. `notebooks/05_model_convnext_tiny.ipynb` — `ConvNeXt-Tiny` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.

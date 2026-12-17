@@ -1,2 +1,2 @@
-Model,Type,Test Accuracy,Macro Precision,Macro Recall,Macro F1,Parameters,Size (MB),Train Time (s),Inference (ms/img),Inference bs=1 (ms/img)
-VGG16,Transfer (2-Stage FT),0.8172,0.7229,0.6347,0.6616,134293320,512.29,7223.5,4.496,9.405
+Model,Type,Test Accuracy,Macro Precision,Macro Recall,Macro F1,Parameters,Size (MB),Train Time (s),Inference (ms/img),Inference bs=1 (ms/img),Best val macro-F1,Best epoch,Batch size,Epochs S1/S2,LR S1,LR S2 backbone/head,Seed
+VGG16,Transfer (2-Stage FT),81.39,0.7072,0.6357,0.6536,134293320,512.29,3813.9,3.359,5.477,0.6513,19,32,5/15,0.0003,1e-05/5e-05,42
