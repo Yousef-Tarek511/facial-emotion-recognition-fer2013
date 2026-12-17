@@ -1,6 +1,7 @@
 """Unified model registry, preprocessing, and inference utilities for all 8 FER2013Plus models."""
 
 from pathlib import Path
+import threading
 import time
 import cv2
 import numpy as np
@@ -290,38 +291,70 @@ def predict_top3(
 
 
 class FaceDetector:
-    """Cross-version OpenCV face detector (OpenCV 4.x Haar Cascade + OpenCV 5.x FaceDetectorYN)."""
+    """Cross-version OpenCV face detector (YuNet FaceDetectorYN preferred + OpenCV 4.x Haar fallback)."""
 
     def __init__(self, models_dir: Path | None = None):
         self.backend = "none"
         self._cascade = None
         self._yunet = None
+        self._lock = threading.Lock()
 
-        # 1. OpenCV 4.x Haar Cascade
+        # 1. Preferred: OpenCV YuNet (FaceDetectorYN) — fast, accurate, works on OpenCV 4.x & 5.x
+        if hasattr(cv2, "FaceDetectorYN"):
+            candidates = [Path(__file__).resolve().parent / "assets" / "face_detection_yunet_2023mar.onnx"]
+            if models_dir is not None:
+                candidates.append(models_dir / "face_detection_yunet_2023mar.onnx")
+            for yunet_path in candidates:
+                if yunet_path.is_file():
+                    self._yunet = cv2.FaceDetectorYN.create(
+                        str(yunet_path), "", (320, 320), score_threshold=0.5, nms_threshold=0.3, top_k=5000
+                    )
+                    self.backend = "yunet"
+                    return
+
+        # 2. Fallback: OpenCV 4.x Haar Cascade
         if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
             xml_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
             cascade = cv2.CascadeClassifier(xml_path)
             if not cascade.empty():
                 self._cascade = cascade
                 self.backend = "haar"
-                return
-
-        # 2. OpenCV 5.x YuNet (FaceDetectorYN) if ONNX weights are present in models/
-        if hasattr(cv2, "FaceDetectorYN") and models_dir is not None:
-            yunet_path = models_dir / "face_detection_yunet_2023mar.onnx"
-            if yunet_path.is_file():
-                self._yunet = cv2.FaceDetectorYN.create(str(yunet_path), "", (320, 320), 0.7, 0.3, 5000)
-                self.backend = "yunet"
 
     @property
     def available(self) -> bool:
         return self.backend != "none"
 
-    def detect_largest(self, img: np.ndarray, min_size: int = 40) -> tuple[int, int, int, int] | None:
-        """Return (x, y, w, h) of the largest detected face, or None if unavailable / no face found."""
+    @staticmethod
+    def _to_square_box(x: int, y: int, w: int, h: int, w_img: int, h_img: int, pad: float = 1.08) -> tuple[int, int, int, int]:
+        """Expand a tight face box into a centered square matching FER2013Plus framing."""
+        cx = x + w / 2.0
+        cy = y + h / 2.0
+        side = min(max(w, h) * pad, float(min(w_img, h_img)))
+        nx = int(round(cx - side / 2.0))
+        ny = int(round(cy - side / 2.0))
+        side_i = max(1, int(round(side)))
+        nx = max(0, min(nx, w_img - side_i))
+        ny = max(0, min(ny, h_img - side_i))
+        return nx, ny, min(side_i, w_img - nx), min(side_i, h_img - ny)
+
+    def detect_largest(self, img: np.ndarray, min_size: int = 36) -> tuple[int, int, int, int] | None:
+        """Return square (x, y, w, h) of the largest detected face, or None if no face found."""
         if img is None or img.size == 0:
             return None
         h_img, w_img = img.shape[:2]
+
+        if self.backend == "yunet" and self._yunet is not None:
+            bgr = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR) if img.ndim == 2 else img
+            with self._lock:
+                self._yunet.setInputSize((w_img, h_img))
+                _, faces = self._yunet.detect(bgr)
+            if faces is None or len(faces) == 0:
+                return None
+            best = max(faces, key=lambda f: float(f[2]) * float(f[3]))
+            x, y, w, h = int(best[0]), int(best[1]), int(best[2]), int(best[3])
+            if w < min_size or h < min_size:
+                return None
+            return self._to_square_box(x, y, w, h, w_img, h_img)
 
         if self.backend == "haar" and self._cascade is not None:
             gray = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -331,21 +364,6 @@ class FaceDetector:
             if len(faces) == 0:
                 return None
             x, y, w, h = max(faces, key=lambda b: int(b[2]) * int(b[3]))
-            return int(x), int(y), int(w), int(h)
-
-        if self.backend == "yunet" and self._yunet is not None:
-            bgr = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR) if img.ndim == 2 else img
-            self._yunet.setInputSize((w_img, h_img))
-            _, faces = self._yunet.detect(bgr)
-            if faces is None or len(faces) == 0:
-                return None
-            best = max(faces, key=lambda f: float(f[2]) * float(f[3]))
-            x = max(0, int(best[0]))
-            y = max(0, int(best[1]))
-            w = min(w_img - x, int(best[2]))
-            h = min(h_img - y, int(best[3]))
-            if w < min_size or h < min_size:
-                return None
-            return x, y, w, h
+            return self._to_square_box(int(x), int(y), int(w), int(h), w_img, h_img)
 
         return None

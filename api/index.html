@@ -225,7 +225,7 @@
         document.getElementById("emotionName").textContent = `${data.predicted_emotion} (${(data.confidence * 100).toFixed(1)}%)`;
         document.getElementById("metaInfo").textContent =
           `Model: ${data.display_name} | Inference: ${data.inference_ms} ms` +
-          (data.face_cropped ? " | Face cropped" : "");
+          (detectFace.checked ? (data.face_cropped ? " | Face detected & cropped" : " | No face detected (used full image)") : "");
 
         const container = document.getElementById("top3Container");
         container.innerHTML = data.top3.map(item => `

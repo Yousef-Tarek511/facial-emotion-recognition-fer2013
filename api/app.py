@@ -90,6 +90,7 @@ def health() -> dict[str, Any]:
         "status": "ok" if REGISTRY else "degraded",
         "device": str(DEVICE),
         "gpu_name": torch.cuda.get_device_name(0) if DEVICE.type == "cuda" else None,
+        "face_detector": FACE_DETECTOR.backend,
         "default_model": _default_model_name(),
         "models_loaded": list(REGISTRY.keys()),
         "models_count": len(REGISTRY),
@@ -155,18 +156,19 @@ async def predict(
         )
 
     arr = np.frombuffer(raw_bytes, dtype=np.uint8)
-    gray = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
-    if gray is None or gray.size == 0:
+    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if bgr is None or bgr.size == 0:
         raise HTTPException(status_code=400, detail="Could not decode uploaded file as a valid image.")
 
     face_detected = False
     if detect_face and FACE_DETECTOR.available:
-        box = FACE_DETECTOR.detect_largest(gray, min_size=40)
+        box = FACE_DETECTOR.detect_largest(bgr, min_size=36)
         if box is not None:
             x, y, w, h = box
-            gray = gray[y : y + h, x : x + w]
+            bgr = bgr[y : y + h, x : x + w]
             face_detected = True
 
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     top3, inference_ms = predict_top3(REGISTRY[model_key], model_key, gray, DEVICE)
     return {
         "model": model_key,

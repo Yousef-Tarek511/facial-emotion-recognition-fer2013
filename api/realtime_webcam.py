@@ -102,7 +102,7 @@ def main() -> int:
     loaded_cache: dict[str, torch.nn.Module] = {}
 
     active_model = args.model
-    mode_label = "API" if args.api else f"Direct-{device.type.upper()}"
+    mode_label = f"API/{detector.backend}" if args.api else f"Direct-{device.type.upper()}/{detector.backend}"
 
     def get_local_model(name: str):
         if name not in loaded_cache:
@@ -133,7 +133,7 @@ def main() -> int:
                 break
             frame = cv2.flip(frame, 1)  # Natural mirror view
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            face_box = detector.detect_largest(frame, min_size=60)
+            face_box = detector.detect_largest(frame, min_size=48)
             if face_box is None and not detector.available:
                 fh, fw = gray.shape[:2]
                 side = int(min(fh, fw) * 0.55)
@@ -156,11 +156,15 @@ def main() -> int:
                                 )
                                 if r.ok:
                                     last_top3 = r.json()["top3"]
-                            except Exception:
-                                pass
+                                else:
+                                    print(f"[Webcam API Error] HTTP {r.status_code}: {r.text[:120]}")
+                            except Exception as exc:
+                                print(f"[Webcam API Error] {exc}")
                     else:
                         net = get_local_model(active_model)
                         last_top3, _ = predict_top3(net, active_model, crop_gray, device)
+            else:
+                last_top3 = []
 
             now = time.perf_counter()
             inst_fps = 1.0 / max(now - t_prev, 1e-6)
