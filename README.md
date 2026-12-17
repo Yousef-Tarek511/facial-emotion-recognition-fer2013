@@ -271,6 +271,11 @@ A live OpenCV webcam application with standardized CLAHE preprocessing, cross-ve
 │   ├── 04_model_resnet50.ipynb                        # ResNet50 2-stage transfer learning + TTA + Grad-CAM
 │   ├── 05_model_convnext_tiny.ipynb                   # ConvNeXt-Tiny 2-stage transfer learning + TTA + Grad-CAM
 │   └── 06_model_vgg16.ipynb                           # VGG16 2-stage transfer learning + Grad-CAM
+├── deploy/
+│   ├── deploy_hf_space.py                             # One-command deployer to Hugging Face Spaces (Docker, all 8 models)
+│   └── hf_space_README.md                             # Hugging Face Space metadata header
+├── .dockerignore
+├── Dockerfile                                         # Docker image for Hugging Face Spaces (port 7860, all 8 models)
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -374,9 +379,9 @@ python api/run_demo.py
   ```bash
   python api/quantize_export.py
   ```
-- **Optional CLI API Test** *(run in a second terminal while FastAPI is running; on Windows PowerShell use `curl.exe` instead of `curl`)*:
+- **Optional Cloud Deployment (Hugging Face Spaces — Free 16 GB RAM Docker, all 8 models):**
   ```bash
-  curl.exe -X POST "http://127.0.0.1:8000/predict?model_name=convnext_tiny&detect_face=false" -F "file=@data/fer2013plus/fer2013/test/happiness/fer0028642.png"
+  python deploy/deploy_hf_space.py --repo-id YOUR_HF_USERNAME/YOUR_SPACE_NAME
   ```
 
 ---

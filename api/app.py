@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 import torch
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
 from api.model_loader import (
@@ -66,12 +67,19 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="FER2013Plus Facial Emotion Recognition API",
     description=(
-        "Local FastAPI service comparing 6 pretrained CNN/ConvNeXt models and 2 scratch baselines "
+        "FastAPI service comparing 6 pretrained CNN/ConvNeXt models and 2 scratch baselines "
         "on 8-class Facial Emotion Recognition (FER2013Plus). Models load once at startup and "
         "return the top-3 predicted emotions with confidence scores."
     ),
     version="1.0.0",
     lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
 )
 
 

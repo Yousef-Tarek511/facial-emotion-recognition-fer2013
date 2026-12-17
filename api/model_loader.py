@@ -275,7 +275,10 @@ def predict_top3(
     if device.type == "cuda":
         torch.cuda.synchronize()
     t0 = time.perf_counter()
-    with torch.amp.autocast("cuda", enabled=(device.type == "cuda")):
+    if device.type == "cuda":
+        with torch.amp.autocast("cuda"):
+            logits = model(x)
+    else:
         logits = model(x)
     probs = torch.softmax(logits.float(), dim=1)[0].cpu()
     if device.type == "cuda":
