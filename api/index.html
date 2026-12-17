@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FER2013Plus — Facial Emotion Recognition</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #22c55e;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 65%);
+      color: var(--text); display: flex; justify-content: center; padding: 28px 16px;
+    }
+    .container { width: 100%; max-width: 880px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+    h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .docs-link {
+      color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.9rem;
+      padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; background: rgba(56,189,248,0.08);
+    }
+    .docs-link:hover { background: rgba(56,189,248,0.18); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    select, button {
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.95rem;
+    }
+    .dropzone {
+      margin-top: 14px; border: 2px dashed var(--border); border-radius: 14px; padding: 22px;
+      text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: rgba(56,189,248,0.06); }
+    #preview { max-width: 100%; max-height: 220px; border-radius: 10px; margin-top: 12px; display: none; object-fit: contain; }
+    .row { display: flex; align-items: center; gap: 8px; margin: 14px 0; font-size: 0.9rem; color: var(--muted); }
+    .row input { width: auto; accent-color: var(--accent); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #38bdf8); border: none; color: #0b1120;
+      font-weight: 700; cursor: pointer; margin-top: 6px;
+    }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: #0f172a; border: 1px solid var(--border); color: var(--text);
+      font-weight: 600; cursor: pointer; margin-top: 8px;
+    }
+    .status-pill {
+      display: inline-block; font-size: 0.8rem; padding: 4px 10px; border-radius: 999px;
+      background: rgba(34,197,94,0.15); color: var(--accent2); margin-bottom: 12px;
+    }
+    .hero-result {
+      text-align: center; padding: 16px; border-radius: 12px; background: #0f172a;
+      border: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .emoji { font-size: 2.6rem; line-height: 1.2; }
+    .emotion-name { font-size: 1.5rem; font-weight: 700; text-transform: capitalize; margin-top: 4px; }
+    .meta { color: var(--muted); font-size: 0.84rem; margin-top: 6px; }
+    .bar-item { margin-bottom: 12px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 5px; text-transform: capitalize; }
+    .bar-track { height: 10px; background: #0f172a; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; transition: width 0.35s ease; }
+    .error-box { color: var(--danger); font-size: 0.9rem; margin-top: 10px; display: none; }
+    video { width: 100%; border-radius: 10px; margin-top: 10px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Facial Emotion Recognition (FER2013Plus)</h1>
+        <div class="subtitle">DSC 311 — Multi-Model Deep Learning Benchmark &amp; Live Inference</div>
+      </div>
+      <a class="docs-link" href="/docs" target="_blank">Open Swagger UI (/docs) &rarr;</a>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div id="healthPill" class="status-pill">Connecting to FastAPI...</div>
+        <label for="modelSelect">Select Model Architecture</label>
+        <select id="modelSelect"></select>
+
+        <div id="dropzone" class="dropzone">
+          <div>Drop a face image here or <strong>click to browse</strong></div>
+          <div style="color:var(--muted); font-size:0.8rem; margin-top:4px;">PNG, JPG, JPEG, WEBP (max 10 MB)</div>
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <img id="preview" alt="Uploaded preview" />
+        </div>
+
+        <video id="webcamVideo" autoplay playsinline></video>
+        <button id="webcamBtn" class="btn-secondary" type="button">Capture from Webcam</button>
+
+        <div class="row">
+          <input type="checkbox" id="detectFace" />
+          <label for="detectFace" style="margin:0; cursor:pointer;">Auto-detect &amp; crop face (enable for full-frame photos)</label>
+        </div>
+
+        <button id="predictBtn" class="btn-primary" type="button" disabled>Predict Emotion</button>
+        <div id="errorBox" class="error-box"></div>
+      </div>
+
+      <div class="card">
+        <label>Prediction Result (Top-3 Classes)</label>
+        <div class="hero-result">
+          <div id="emoji" class="emoji">&#128522;</div>
+          <div id="emotionName" class="emotion-name">Upload an image</div>
+          <div id="metaInfo" class="meta">Select any trained model and click Predict</div>
+        </div>
+        <div id="top3Container"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EMOJIS = {
+      anger: "&#128544;", contempt: "&#128530;", disgust: "&#129314;", fear: "&#128552;",
+      happiness: "&#128516;", neutral: "&#128528;", sadness: "&#128546;", surprise: "&#128558;"
+    };
+
+    const modelSelect = document.getElementById("modelSelect");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const predictBtn = document.getElementById("predictBtn");
+    const errorBox = document.getElementById("errorBox");
+    const detectFace = document.getElementById("detectFace");
+    const healthPill = document.getElementById("healthPill");
+    const webcamBtn = document.getElementById("webcamBtn");
+    const webcamVideo = document.getElementById("webcamVideo");
+
+    let selectedFile = null;
+    let stream = null;
+
+    async function init() {
+      try {
+        const [hRes, mRes] = await Promise.all([fetch("/health"), fetch("/models")]);
+        const health = await hRes.json();
+        const modelsData = await mRes.json();
+        healthPill.textContent = `API Ready | ${health.models_count} models on ${health.device.toUpperCase()}`;
+        modelSelect.innerHTML = "";
+        for (const m of modelsData.models) {
+          const opt = document.createElement("option");
+          opt.value = m.name;
+          opt.textContent = `${m.display_name} — ${m.test_accuracy}% Acc (${m.size_mb} MB)`;
+          if (m.name === modelsData.default_model) opt.selected = true;
+          modelSelect.appendChild(opt);
+        }
+      } catch (e) {
+        healthPill.textContent = "API Disconnected";
+        healthPill.style.color = "#f87171";
+      }
+    }
+
+    function setFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "inline-block";
+      predictBtn.disabled = false;
+      errorBox.style.display = "none";
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => setFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault(); dropzone.classList.remove("dragover");
+      setFile(e.dataTransfer.files[0]);
+    });
+
+    webcamBtn.addEventListener("click", async () => {
+      if (!stream) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          webcamVideo.srcObject = stream;
+          webcamVideo.style.display = "block";
+          webcamBtn.textContent = "Snap Photo";
+          detectFace.checked = true;
+        } catch (err) {
+          errorBox.textContent = "Could not access webcam: " + err.message;
+          errorBox.style.display = "block";
+        }
+      } else {
+        const canvas = document.createElement("canvas");
+        canvas.width = webcamVideo.videoWidth;
+        canvas.height = webcamVideo.videoHeight;
+        canvas.getContext("2d").drawImage(webcamVideo, 0, 0);
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+        webcamVideo.style.display = "none";
+        webcamBtn.textContent = "Capture from Webcam";
+        canvas.toBlob((blob) => {
+          setFile(new File([blob], "webcam.jpg", { type: "image/jpeg" }));
+        }, "image/jpeg", 0.92);
+      }
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      predictBtn.disabled = true;
+      predictBtn.textContent = "Predicting...";
+      errorBox.style.display = "none";
+      try {
+        const form = new FormData();
+        form.append("file", selectedFile);
+        const url = `/predict?model_name=${encodeURIComponent(modelSelect.value)}&detect_face=${detectFace.checked}`;
+        const res = await fetch(url, { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Prediction failed");
+
+        document.getElementById("emoji").innerHTML = EMOJIS[data.predicted_emotion] || "&#128522;";
+        document.getElementById("emotionName").textContent = `${data.predicted_emotion} (${(data.confidence * 100).toFixed(1)}%)`;
+        document.getElementById("metaInfo").textContent =
+          `Model: ${data.display_name} | Inference: ${data.inference_ms} ms` +
+          (data.face_cropped ? " | Face cropped" : "");
+
+        const container = document.getElementById("top3Container");
+        container.innerHTML = data.top3.map(item => `
+          <div class="bar-item">
+            <div class="bar-head">
+              <span>${item.label}</span>
+              <strong>${(item.confidence * 100).toFixed(1)}%</strong>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${(item.confidence * 100).toFixed(1)}%"></div>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.style.display = "block";
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.textContent = "Predict Emotion";
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

@@ -18,6 +18,8 @@ MODEL_FILES = {
     "efficientnetb0": "efficientnetb0_best.pth",
     "densenet121": "densenet121_best.7z",
     "resnet50": "resnet50_best.pth",
+    "convnext_tiny": "convnext_tiny_best.pth",
+    "vgg16": "vgg16_best.pth",
 }
 
 

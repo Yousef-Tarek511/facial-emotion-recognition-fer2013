@@ -17,3 +17,11 @@ tqdm>=4.66.0
 # Jupyter Environment
 jupyter>=1.0.0
 ipykernel>=6.25.0
+
+# Bonus Features (FastAPI Backend, ONNX Export & Real-Time Webcam Client)
+fastapi>=0.115.0
+uvicorn>=0.32.0
+python-multipart>=0.0.12
+onnx>=1.17.0
+onnxruntime>=1.20.0
+requests>=2.32.0

@@ -15,8 +15,8 @@ All checkpoints are hosted on **GitHub Releases**:
 | **EfficientNetB0** | `efficientnetb0_best.pth` | 15.62 MB | 84.38% | 0.7135 | [Download](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/efficientnetb0_best.pth) |
 | **DenseNet121** | `densenet121_best.7z` | 24.76 MB *(27.14 MB extracted)* | 84.87% | 0.7225 | [Download](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/densenet121_best.7z) |
 | **ResNet50** | `resnet50_best.pth` | 94.01 MB | 83.91% *(84.53% TTA)* | 0.6965 *(0.7069 TTA)* | [Download](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/resnet50_best.pth) |
-| **ConvNeXt-Tiny** | `convnext_tiny_best.pth` | 106.21 MB | **85.14%** *(**85.31%** TTA)* | 0.7182 *(**0.7268** TTA)* | *Pending upload to `v1.0-models`* |
-| **VGG16** | `vgg16_best.pth` | 512.29 MB | 81.39% | 0.6536 | *Pending upload to `v1.0-models`* |
+| **ConvNeXt-Tiny** | `convnext_tiny_best.pth` | 106.21 MB | **85.14%** *(**85.31%** TTA)* | 0.7182 *(**0.7268** TTA)* | [Download](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/convnext_tiny_best.pth) |
+| **VGG16** | `vgg16_best.pth` | 512.30 MB | 81.39% | 0.6536 | [Download](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/vgg16_best.pth) |
 
 ## Quick Download
 

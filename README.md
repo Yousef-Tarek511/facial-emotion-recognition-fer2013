@@ -11,6 +11,7 @@ A deep learning Computer Vision project (**DSC 311 — Basic of AI Programming S
 - [Model Comparison Benchmark](#model-comparison-benchmark)
 - [Key Findings & Error Analysis](#key-findings--error-analysis)
 - [Explainability (Grad-CAM)](#explainability-grad-cam)
+- [Bonus Features (Quantization, FastAPI, Frontend & Webcam)](#bonus-features-quantization-fastapi-frontend--webcam)
 - [Repository Structure](#repository-structure)
 - [Saved Models](#saved-models)
 - [Team Roles & Architecture Assignments](#team-roles--architecture-assignments)
@@ -163,11 +164,60 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 
 ---
 
+## Bonus Features (Quantization, FastAPI, Frontend & Webcam)
+
+All 4 optional project bonus tracks (**+5 pts max**) are implemented and verified under [`api/`](api/):
+
+### 1. Model Quantization & ONNX Export (`ConvNeXt-Tiny`)
+Using [`api/quantize_export.py`](api/quantize_export.py), we exported our best-performing model (`ConvNeXt-Tiny`, `106.21 MB` FP32) to **PyTorch Dynamic INT8**, **ONNX Runtime FP32**, and **ONNX Runtime Dynamic INT8** (`MatMul`/`Gemm` linear layers) and benchmarked size, latency, and accuracy on a fixed `1,000`-image stratified held-out test subset (`SEED = 42`, `batch_size = 32`, exported to [`docs/quantization_onnx_results.csv`](docs/quantization_onnx_results.csv)):
+
+| Variant | Model Size (MB) | Size Reduction vs FP32 | Latency (ms/img) | Speedup vs CPU FP32 | Test Accuracy (1k Subset) | Macro F1 | Acc Change (pp) | FP32 Agreement |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **PyTorch FP32 (RTX 4060 AMP)** | 106.21 | 0.0% | **1.16** | **14.09×** | 83.10% | 0.6854 | 0.00 | 100.0% |
+| **PyTorch FP32 (CPU)** | 106.21 | 0.0% | 16.33 | 1.00× | 83.10% | 0.6854 | 0.00 | 100.0% |
+| **PyTorch Dynamic INT8 (CPU)** | **32.18** | **69.7%** | 17.72 | 0.92× | **83.10%** | 0.6851 | **0.00** | 99.3% |
+| **ONNX Runtime FP32 (CPU)** | 106.23 | 0.0% | 27.96 | 0.58× | 83.10% | 0.6854 | 0.00 | **100.0%** |
+| **ONNX Runtime INT8 (CPU)** | **32.26** | **69.6%** | 23.65 | 0.69× | 82.90% | 0.6834 | **-0.20** | 99.6% |
+
+<p align="center">
+  <img src="docs/quantization_onnx_comparison.png" alt="ConvNeXt-Tiny Quantization and ONNX Export Benchmark" width="100%"/>
+</p>
+
+- **Key Takeaways:** Dynamic INT8 quantization shrinks `ConvNeXt-Tiny` by **~70%** (`106.21 MB → 32.18–32.26 MB`) with virtually zero accuracy degradation (**0.00 pp** for PyTorch INT8, **-0.20 pp** for ONNX INT8, **99.3%–99.6%** prediction agreement). Targeting `MatMul`/`Gemm` ops in ONNX Runtime INT8 speeds up ONNX CPU inference by **15.4%** (`27.96 → 23.65 ms/img`), while ONNX FP32 achieves **100.0%** exact numerical parity with PyTorch for cross-platform deployment.
+
+### 2. FastAPI Inference Backend (`api/app.py`)
+A local **FastAPI + Uvicorn** service that loads all available checkpoints (`8/8` models) **once at startup** via FastAPI `lifespan` (never reloading per request) with strict input validation (`400` empty/corrupt image, `404` unknown model, `413` >10 MB payload, `415` non-image media type):
+
+| Method & Endpoint | Description |
+| :--- | :--- |
+| `GET /` | Serves the interactive HTML/JS Web Front End (`api/index.html`) |
+| `GET /health` | Reports API status, active device (`cuda`/`cpu`), GPU name, and loaded model count |
+| `GET /models` | Lists all loaded models with benchmark Test Accuracy, Macro F1, parameter count & size |
+| `POST /predict` | Accepts an image file + `model_name` + optional `detect_face`, returns **Top-3 emotions**, confidence scores & `inference_ms` |
+| `GET /docs` | Auto-generated interactive **Swagger UI** for live endpoint testing |
+
+### 3. Interactive Web Front End (`api/index.html`)
+Served directly by FastAPI at `http://127.0.0.1:8000/` with zero extra build steps:
+- **Live Model Selector:** Switch between all 8 trained models (`ConvNeXt-Tiny`, `DenseNet121`, `EfficientNetB0`, `ResNet50`, `MobileNetV2`, `VGG16`, `Custom CNN`, `MLP`).
+- **Dual Input:** Drag-and-drop/upload any facial photo **or** snap a live photo directly from your browser webcam.
+- **Visual Output:** Displays the top predicted emotion, latency in ms, optional face-crop status, and animated **Top-3 confidence bars**, plus a direct link to Swagger UI (`/docs`).
+
+### 4. Real-Time Webcam Emotion Recognition Client (`api/realtime_webcam.py`)
+A live OpenCV webcam application with standardized CLAHE preprocessing, cross-version OpenCV face detection (Haar Cascade on OpenCV 4.x / YuNet on OpenCV 5.x), Top-3 confidence bar HUD, FPS counter, and **live hot-switching across all 6 transfer models** via keyboard keys **`[1]`–`[6]`** (`1: ConvNeXt-Tiny`, `2: DenseNet121`, `3: EfficientNetB0`, `4: ResNet50`, `5: MobileNetV2`, `6: VGG16`, `q`/`ESC`: quit). Supports both **Direct GPU/CPU mode** (lowest latency) and **FastAPI Client mode** (sends cropped faces to `/predict`).
+
+---
+
 ## Repository Structure
 
 ```text
 .
-├── api/                                               # FastAPI backend, frontend & real-time webcam client (bonus)
+├── api/
+│   ├── __init__.py
+│   ├── model_loader.py                                # Unified registry, CLAHE preprocessing, Top-3 inference & FaceDetector
+│   ├── app.py                                         # FastAPI backend (startup loading, /health, /models, /predict, /docs)
+│   ├── index.html                                     # Interactive web frontend served at GET /
+│   ├── realtime_webcam.py                             # Real-time webcam client (Direct GPU/CPU + FastAPI mode, keys [1-6])
+│   └── quantize_export.py                             # ConvNeXt-Tiny ONNX FP32/INT8 & PyTorch INT8 export + benchmark
 ├── data/
 │   ├── fer2013plus/                                   # Local dataset directory (gitignored)
 │   ├── dataset_splits.csv                             # Unified stratified train/val/test splits (SEED=42)
@@ -180,7 +230,9 @@ Gradient-weighted Class Activation Mapping (**Grad-CAM**) extracted from the fin
 │   ├── resnet50_results.csv                           # Exported ResNet50 metrics
 │   ├── convnext_tiny_results.csv                      # Exported ConvNeXt-Tiny metrics
 │   ├── vgg16_results.csv                              # Exported VGG16 metrics
+│   ├── quantization_onnx_results.csv                  # Exported ConvNeXt-Tiny quantization & ONNX benchmark
 │   ├── model_comparison.png                           # Cross-model accuracy, size & speed benchmark chart
+│   ├── quantization_onnx_comparison.png               # Size, CPU speed & accuracy comparison (FP32 vs INT8 vs ONNX)
 │   ├── class_distribution.png                         # Split-wise emotion distribution plot
 │   ├── sample_images.png                              # Sample 48x48 faces per class
 │   ├── opencv_clahe_comparison.png                    # Original vs. CLAHE visual comparison
@@ -237,8 +289,8 @@ Trained PyTorch checkpoints (`*.pth`) are excluded from Git tracking via `.gitig
   - [`efficientnetb0_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/efficientnetb0_best.pth) (`15.62 MB`)
   - [`densenet121_best.7z`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/densenet121_best.7z) (`24.76 MB` archive / `27.14 MB` extracted)
   - [`resnet50_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/resnet50_best.pth) (`94.01 MB`)
-  - `convnext_tiny_best.pth` (`106.21 MB`) — *pending upload to `v1.0-models`*
-  - `vgg16_best.pth` (`512.29 MB`) — *pending upload to `v1.0-models`*
+  - [`convnext_tiny_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/convnext_tiny_best.pth) (`106.21 MB`)
+  - [`vgg16_best.pth`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/download/v1.0-models/vgg16_best.pth) (`512.30 MB`)
 
 ---
 
@@ -296,12 +348,33 @@ jupyter notebook
 6. `notebooks/05_model_convnext_tiny.ipynb` — `ConvNeXt-Tiny` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
 7. `notebooks/06_model_vgg16.ipynb` — `VGG16` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
 
-### 4. Run the FastAPI Backend (Bonus — Coming Soon)
-Once the FastAPI bonus service is added under `api/`:
-```bash
-uvicorn api.app:app --host 127.0.0.1 --port 8000 --reload
-```
-Then open Swagger UI at `http://127.0.0.1:8000/docs` to test `/health` and `/predict`.
+### 4. Run the Bonus Services (FastAPI Backend, Web Front End, Webcam & Quantization)
+
+1. **Start the FastAPI Backend + Web Front End:**
+   ```bash
+   uvicorn api.app:app --host 127.0.0.1 --port 8000
+   ```
+   - **Web Front End:** open `http://127.0.0.1:8000/` in your browser.
+   - **Swagger UI:** open `http://127.0.0.1:8000/docs` to test `/health`, `/models`, and `/predict`.
+   - **CLI Test (`curl`):**
+     ```bash
+     curl -X POST "http://127.0.0.1:8000/predict?model_name=convnext_tiny&detect_face=false" \
+          -F "file=@data/fer2013plus/fer2013/test/happiness/fer0028642.png"
+     ```
+
+2. **Launch the Real-Time Webcam Client:**
+   ```bash
+   # Direct local GPU/CPU mode (fastest FPS; press keys 1-6 to switch models live)
+   python api/realtime_webcam.py --model convnext_tiny
+
+   # Or connect through the running FastAPI server
+   python api/realtime_webcam.py --api http://127.0.0.1:8000 --model convnext_tiny
+   ```
+
+3. **Reproduce the Quantization & ONNX Export Benchmark:**
+   ```bash
+   python api/quantize_export.py
+   ```
 
 ---
 
@@ -311,7 +384,7 @@ Then open Swagger UI at `http://127.0.0.1:8000/docs` to test `/health` and `/pre
 - [x] Scratch baselines (`MLP` & `Custom CNN`)
 - [x] All 6 pretrained models (`MobileNetV2`, `EfficientNetB0`, `DenseNet121`, `ResNet50`, `ConvNeXt-Tiny`, & `VGG16`) trained + Grad-CAM
 - [x] Cross-model comparison chart (`docs/model_comparison.png`), full benchmark table & trade-off analysis
-- [ ] **Bonus (+1 pt):** Model Quantization / ONNX export (size, speed & accuracy benchmark)
-- [ ] **Bonus (+1 pt):** FastAPI backend (`api/app.py` — startup loading, model selector, top-3 predictions, Swagger UI)
-- [ ] **Bonus (+1 pt):** Small frontend (Streamlit / Gradio / HTML)
-- [ ] **Bonus (+2 pts):** Real-time webcam emotion recognition client
+- [x] **Bonus (+1 pt):** Model Quantization & ONNX export (`api/quantize_export.py`, `docs/quantization_onnx_comparison.png`)
+- [x] **Bonus (+1 pt):** FastAPI backend (`api/app.py` — startup loading of all 8 models, model selector, Top-3 predictions, Swagger UI)
+- [x] **Bonus (+1 pt):** Interactive HTML/JS web frontend (`api/index.html`, served at `GET /`)
+- [x] **Bonus (+2 pts):** Real-time webcam emotion recognition client (`api/realtime_webcam.py` — direct GPU & FastAPI modes, keys `[1-6]`)

@@ -1,0 +1,6 @@
+Variant,Size (MB),Latency (ms/img),Test Accuracy (%),Macro F1,Size Reduction vs FP32,Speedup vs CPU FP32,Acc Change (pp)
+PyTorch FP32 (RTX 4060 AMP),106.21,1.16,83.1,0.6854,0.0%,14.09x,0.0
+PyTorch FP32 (CPU),106.21,16.33,83.1,0.6854,0.0%,1.0x,0.0
+PyTorch Dynamic INT8 (CPU),32.18,17.72,83.1,0.6851,69.7%,0.92x,0.0
+ONNX Runtime FP32 (CPU),106.23,27.96,83.1,0.6854,-0.0%,0.58x,0.0
+ONNX Runtime INT8 (CPU),32.26,23.65,82.9,0.6834,69.6%,0.69x,-0.2
