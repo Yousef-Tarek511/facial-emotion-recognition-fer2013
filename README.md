@@ -213,10 +213,13 @@ A live OpenCV webcam application with standardized CLAHE preprocessing, cross-ve
 .
 ├── api/
 │   ├── __init__.py
+│   ├── assets/
+│   │   └── face_detection_yunet_2023mar.onnx          # OpenCV YuNet face detector (OpenCV 4.x & 5.x)
 │   ├── model_loader.py                                # Unified registry, CLAHE preprocessing, Top-3 inference & FaceDetector
 │   ├── app.py                                         # FastAPI backend (startup loading, /health, /models, /predict, /docs)
 │   ├── index.html                                     # Interactive web frontend served at GET /
 │   ├── realtime_webcam.py                             # Real-time webcam client (Direct GPU/CPU + FastAPI mode, keys [1-6])
+│   ├── run_demo.py                                    # One-command launcher (FastAPI + Web UI + Real-Time Webcam)
 │   └── quantize_export.py                             # ConvNeXt-Tiny ONNX FP32/INT8 & PyTorch INT8 export + benchmark
 ├── data/
 │   ├── fer2013plus/                                   # Local dataset directory (gitignored)
@@ -348,33 +351,33 @@ jupyter notebook
 6. `notebooks/05_model_convnext_tiny.ipynb` — `ConvNeXt-Tiny` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
 7. `notebooks/06_model_vgg16.ipynb` — `VGG16` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
 
-### 4. Run the Bonus Services (FastAPI Backend, Web Front End, Webcam & Quantization)
+### 4. Run the Full Bonus Demo (One Command)
 
-1. **Start the FastAPI Backend + Web Front End:**
-   ```bash
-   uvicorn api.app:app --host 127.0.0.1 --port 8000
-   ```
-   - **Web Front End:** open `http://127.0.0.1:8000/` in your browser.
-   - **Swagger UI:** open `http://127.0.0.1:8000/docs` to test `/health`, `/models`, and `/predict`.
-   - **CLI Test (`curl`):**
-     ```bash
-     curl -X POST "http://127.0.0.1:8000/predict?model_name=convnext_tiny&detect_face=false" \
-          -F "file=@data/fer2013plus/fer2013/test/happiness/fer0028642.png"
-     ```
+Launch **everything at once** — FastAPI server (all 8 models loaded on GPU/CPU), Web Front End (`http://127.0.0.1:8000/`), Swagger UI (`http://127.0.0.1:8000/docs`), and the Real-Time Webcam client — with **one command**:
 
-2. **Launch the Real-Time Webcam Client:**
-   ```bash
-   # Direct local GPU/CPU mode (fastest FPS; press keys 1-6 to switch models live)
-   python api/realtime_webcam.py --model convnext_tiny
+```bash
+python api/run_demo.py
+```
+- Press keys **`[1]`–`[6]`** inside the webcam window to switch models live, and **`[q]`** to close the webcam window (the Web Front End & Swagger UI stay running until you press `Ctrl+C`).
+- Want only the FastAPI + Web Front End without opening the OpenCV webcam window? Run `python api/run_demo.py --no-webcam`.
 
-   # Or connect through the running FastAPI server
-   python api/realtime_webcam.py --api http://127.0.0.1:8000 --model convnext_tiny
-   ```
-
-3. **Reproduce the Quantization & ONNX Export Benchmark:**
-   ```bash
-   python api/quantize_export.py
-   ```
+#### Optional: Run Individual Components
+- **FastAPI + Web Front End only:**
+  ```bash
+  python -m uvicorn api.app:app --host 127.0.0.1 --port 8000
+  ```
+- **Real-Time Webcam only (standalone direct GPU/CPU mode, no server needed):**
+  ```bash
+  python api/realtime_webcam.py --model convnext_tiny
+  ```
+- **Reproduce Quantization & ONNX Benchmark (`docs/quantization_onnx_comparison.png`):**
+  ```bash
+  python api/quantize_export.py
+  ```
+- **Optional CLI API Test** *(run in a second terminal while FastAPI is running; on Windows PowerShell use `curl.exe` instead of `curl`)*:
+  ```bash
+  curl.exe -X POST "http://127.0.0.1:8000/predict?model_name=convnext_tiny&detect_face=false" -F "file=@data/fer2013plus/fer2013/test/happiness/fer0028642.png"
+  ```
 
 ---
 
