@@ -76,8 +76,8 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **MLP Baseline** | Scratch | 54.40% | 0.2972 | 0.2742 | 0.2627 | 7,112,840 | 27.14 | 204.9 | 0.614 |
 | **Custom CNN Baseline** | Scratch | 81.57% | 0.7205 | 0.6067 | 0.6244 | 4,820,936 | 18.43 | 1170.6 | 0.758 |
-| **MobileNetV2** *(Standard)* | Transfer (2-Stage FT) | 83.34% | 0.7621 | 0.6757 | 0.7077 | **2,234,120** | **8.76** | 1222.3 | **0.493** |
-| **MobileNetV2** *(+ TTA)* | Transfer (2-Stage FT) | 83.62% | 0.7651 | 0.6787 | 0.7115 | **2,234,120** | **8.76** | 1222.3 | 0.766 |
+| **MobileNetV2** *(Standard)* | Transfer (2-Stage FT) | 83.86% | 0.7494 | 0.6689 | 0.7012 | **2,234,120** | **8.76** | 1466.8 | **0.608** |
+| **MobileNetV2** *(+ TTA)* | Transfer (2-Stage FT) | 84.22% | 0.7527 | 0.6735 | 0.7058 | **2,234,120** | **8.76** | 1466.8 | 0.769 |
 | **EfficientNetB0** | Transfer (2-Stage FT) | 84.38% | 0.7785 | 0.6764 | 0.7135 | 4,017,796 | 15.62 | 1446.3 | 1.038 |
 | **DenseNet121** | Transfer (2-Stage FT) | 84.87% | 0.7660 | **0.6945** | 0.7225 | 6,962,056 | 27.14 | 6807.4 | 4.087 |
 | **ResNet50** *(Standard)* | Transfer (2-Stage FT) | 83.91% | 0.7461 | 0.6674 | 0.6965 | 24,562,248 | 94.01 | 5484.3 | 7.400\* |
@@ -102,7 +102,7 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
   - **Best Overall Accuracy & TTA Champion (`ConvNeXt-Tiny`):** Achieved the highest overall **Test Accuracy (85.14% Standard / 85.31% + TTA)**, **Macro Precision (0.7822 / 0.7896 TTA)**, and **TTA Macro F1 (0.7268)**, while running at a fast **1.198 ms/img** (`1,584.1 s` total training on RTX 4060 with GPU-side batch resizing + AMP). Its trade-off is checkpoint size (**27.83M params, 106.21 MB**).
   - **Best Compact High-Accuracy Model (`DenseNet121`):** Achieved the highest single-pass **Macro Recall (0.6945)** and **single-pass Macro F1 (0.7225)** alongside **84.87% Test Accuracy** in a compact **6.96M-parameter (27.14 MB)** footprint (`4×` smaller than `ConvNeXt-Tiny`).
   - **Best Accuracy-to-Efficiency Balance (`EfficientNetB0`):** Delivers **84.38% Accuracy**, **0.7135 Macro F1**, and **0.7785 Macro Precision** in just **4.02M parameters (15.62 MB)** and **1.038 ms/img** inference—within `0.76%` of #1 at `1/7` the size of `ConvNeXt-Tiny`.
-  - **Best Edge / Real-Time Efficiency (`MobileNetV2`):** Reaches **83.34% Accuracy** (**83.62%** TTA, `0.7115` F1) in only **2.23M parameters (8.76 MB)** and **0.493 ms/img**, making it the fastest and smallest model for real-time webcam deployment.
+  - **Best Edge / Real-Time Efficiency (`MobileNetV2`):** Reaches **83.86% Accuracy** (**84.22%** TTA, `0.7058` F1)—virtually matching `ResNet50` (`83.91%`, `94.01 MB`)—in only **2.23M parameters (8.76 MB)** and **0.608 ms/img** (`0.321 ms/img` pure GPU forward pass), making it the fastest and smallest pretrained model for real-time webcam deployment.
   - **Diminishing Returns of Parameter Bloat (`ResNet50` & `VGG16`):** `ResNet50` (**24.56M, 94.01 MB**) reached `83.91%` (`84.53%` TTA) with sharper train–val overfitting (`98.48%` vs. `84.81%`), while `VGG16` (**134.29M, 512.29 MB** — `58×` larger than `MobileNetV2`) reached **81.39% Accuracy / 0.6536 Macro F1**, slightly trailing the `18.43 MB` scratch `Custom CNN` (`81.57%`) in accuracy while marginally improving Macro F1 (`+0.0292`). Heavy fully-connected heads add massive storage/compute cost without improving generalization on `48×48` grayscale faces.
 - **Error Analysis & Minority-Class Bottleneck:** Across all evaluated models, confusion matrices show the sharpest performance drop on severely underrepresented classes (`contempt`: 51 test images, `disgust`: 57 test images, `fear`: 167 test images), where subtle facial cues frequently overlap with `anger`, `sadness`, and `neutral`.
 
