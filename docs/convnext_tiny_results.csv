@@ -1,0 +1,2 @@
+Model,Accuracy,Precision,Recall,Macro F1,TTA Accuracy,TTA Macro F1,Params,Size (MB),Train Time (s),Inference (ms/img)
+ConvNeXt-Tiny,0.848288,0.760699,0.683646,0.713523,0.8501,0.7133,27826280,106.214454,10177.737826,5.665661

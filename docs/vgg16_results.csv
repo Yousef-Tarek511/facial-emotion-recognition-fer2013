@@ -1,0 +1,2 @@
+Model,Type,Test Accuracy,Macro Precision,Macro Recall,Macro F1,Parameters,Size (MB),Train Time (s),Inference (ms/img),Inference bs=1 (ms/img)
+VGG16,Transfer (2-Stage FT),0.8172,0.7229,0.6347,0.6616,134293320,512.29,7223.5,4.496,9.405
