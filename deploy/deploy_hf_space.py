@@ -95,7 +95,7 @@ def main() -> int:
     space_slug = repo_id.lower().replace("/", "-").replace("_", "-")
     print("\n[HF Static Deploy] Upload complete! Your app is LIVE immediately (no Docker build wait!):")
     print(f"  Space Page : https://huggingface.co/spaces/{repo_id}")
-    print(f"  Direct URL : https://{space_slug}.hf.space/")
+    print(f"  Direct URL : https://{space_slug}.static.hf.space/")
     return 0
 
 

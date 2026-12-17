@@ -1,5 +1,7 @@
 # Facial Emotion Recognition (FER) on FER2013Plus
 
+> **Live Online Demo (24/7 In-Browser ONNX AI — 6 Models + Live Webcam):** [Open Live App](https://yousef511-fer2013plus-emotion-recognition.static.hf.space/) | [Hugging Face Space](https://huggingface.co/spaces/Yousef511/fer2013plus-emotion-recognition)
+
 A deep learning Computer Vision project (**DSC 311 — Basic of AI Programming Skills, Fall 2026**) comparing custom scratch baselines against pretrained Transfer Learning architectures for 8-class Facial Emotion Recognition on the **FER2013Plus** dataset, built with **PyTorch** and **OpenCV**.
 
 ---

@@ -5,7 +5,7 @@ colorFrom: blue
 colorTo: indigo
 sdk: static
 pinned: false
-short_description: 6-model Facial Emotion Recognition running 100% in-browser (ONNX)
+short_description: FER2013Plus Emotion Recognition (6 ONNX Models in Browser)
 ---
 
 # Facial Emotion Recognition (FER2013Plus) — Live Browser AI
