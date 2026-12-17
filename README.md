@@ -77,11 +77,11 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
 | **MLP Baseline** | Scratch | 54.40% | 0.2972 | 0.2742 | 0.2627 | 7,112,840 | 27.14 | 204.9 | 0.614 |
 | **Custom CNN Baseline** | Scratch | 81.57% | 0.7205 | 0.6067 | 0.6244 | 4,820,936 | 18.43 | 1170.6 | 0.758 |
 | **MobileNetV2** *(Standard)* | Transfer (2-Stage FT) | 83.34% | 0.7621 | 0.6757 | 0.7077 | **2,234,120** | **8.76** | 1222.3 | **0.493** |
-| **MobileNetV2** *(+ TTA)* | Transfer (2-Stage FT) | 83.62% | — | — | 0.7115 | **2,234,120** | **8.76** | — | — |
+| **MobileNetV2** *(+ TTA)* | Transfer (2-Stage FT) | 83.62% | 0.7651 | 0.6787 | 0.7115 | **2,234,120** | **8.76** | 1222.3 | 0.766 |
 | **EfficientNetB0** | Transfer (2-Stage FT) | 84.38% | **0.7785** | 0.6764 | 0.7135 | 4,017,796 | 15.62 | 1446.3 | 1.038 |
 | **DenseNet121** | Transfer (2-Stage FT) | **84.87%** | 0.7660 | **0.6945** | **0.7225** | 6,962,056 | 27.14 | 6807.4 | 4.087 |
 | **ResNet50** *(Standard)* | Transfer (2-Stage FT) | 83.91% | 0.7461 | 0.6674 | 0.6965 | 24,562,248 | 94.01 | 5484.3 | 7.400\* |
-| **ResNet50** *(+ TTA)* | Transfer (2-Stage FT) | 84.53% | 0.7687 | 0.6731 | 0.7069 | 24,562,248 | 94.01 | — | 14.801\* |
+| **ResNet50** *(+ TTA)* | Transfer (2-Stage FT) | 84.53% | 0.7687 | 0.6731 | 0.7069 | 24,562,248 | 94.01 | 5484.3 | 14.801\* |
 | **ConvNeXt-Tiny** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~27.83M | *TBD* | *TBD* | *TBD* |
 | **VGG16** | Transfer (2-Stage FT) | *TBD* | *TBD* | *TBD* | *TBD* | ~134.29M | *TBD* | *TBD* | *TBD* |
 
