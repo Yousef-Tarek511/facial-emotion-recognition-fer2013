@@ -92,6 +92,8 @@ All models are evaluated on the exact same `7,099`-image FER2013Plus held-out te
   <img src="docs/model_comparison.png" alt="Complete 8-Model Benchmark Comparison" width="100%"/>
 </p>
 
+*> **Chart Note:** Panel 3 reports a standardized pure-GPU forward-pass latency benchmark measured under identical conditions (`batch_size = 64`, AMP, CUDA synchronized) on the same **NVIDIA GeForce RTX 4060 Laptop GPU** across all 8 architectures (`MLP: 0.006`, `Custom CNN: 0.278`, `MobileNetV2: 0.321`, `EfficientNetB0: 0.423`, `ResNet50: 0.960`, `DenseNet121: 1.045`, `ConvNeXt-Tiny: 1.119`, `VGG16: 2.128 ms/img`), eliminating DataLoader/hardware variance.*
+
 ---
 
 ## Key Findings & Error Analysis
