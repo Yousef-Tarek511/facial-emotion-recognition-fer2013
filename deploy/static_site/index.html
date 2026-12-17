@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FER2013Plus — Facial Emotion Recognition (Live Browser AI)</title>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #6366f1;
+      --success: #22c55e;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 24px 16px 40px; min-height: 100vh;
+      background: radial-gradient(circle at top right, #1e1b4b, var(--bg) 60%);
+      color: var(--text);
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem;
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(30, 41, 59, 0.92); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; backdrop-filter: blur(8px);
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    select, button {
+      width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 0.94rem;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .dropzone {
+      margin-top: 14px; border: 2px dashed var(--border); border-radius: 12px;
+      padding: 20px; text-align: center; cursor: pointer; transition: 0.2s;
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .preview-wrap {
+      margin-top: 12px; position: relative; display: flex; justify-content: center;
+      min-height: 160px; align-items: center; background: #0b1220; border-radius: 12px; overflow: hidden;
+    }
+    #previewImg { max-width: 100%; max-height: 260px; display: none; border-radius: 8px; }
+    #liveCanvas { max-width: 100%; max-height: 280px; display: none; border-radius: 8px; }
+    #webcamVideo { display: none; }
+    .placeholder { color: var(--muted); font-size: 0.85rem; padding: 20px; text-align: center; }
+    .row { display: flex; gap: 10px; margin-top: 12px; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; font-weight: 700; cursor: pointer; color: #0b1120;
+    }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary { background: #1e293b; border: 1px solid var(--border); cursor: pointer; font-weight: 600; }
+    .btn-live-active { background: #dc2626; border-color: #ef4444; color: #fff; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.86rem; color: var(--muted); }
+    .checkbox-row input { width: auto; }
+    .progress-wrap {
+      margin-top: 10px; display: none;
+    }
+    .progress-track { height: 7px; border-radius: 999px; background: #0f172a; overflow: hidden; margin-top: 4px; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.15s; }
+    .progress-text { font-size: 0.78rem; color: var(--accent); }
+    .top-emotion {
+      display: flex; align-items: center; gap: 14px; padding: 14px;
+      border-radius: 12px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .emoji { font-size: 2.3rem; line-height: 1; }
+    .emotion-name { font-size: 1.35rem; font-weight: 800; text-transform: capitalize; }
+    .meta { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .bar-item { margin-bottom: 12px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 5px; text-transform: capitalize; }
+    .bar-track { height: 10px; border-radius: 999px; background: #0f172a; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.25s ease; }
+    .crop-preview-row {
+      margin-top: 14px; display: none; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border);
+    }
+    #claheCanvas { width: 64px; height: 64px; border-radius: 8px; border: 1px solid var(--border); image-rendering: pixelated; }
+    .error {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(248, 113, 113, 0.15); border: 1px solid rgba(248, 113, 113, 0.45);
+      color: var(--danger); font-size: 0.86rem; display: none;
+    }
+    .footer-links {
+      margin-top: 18px; display: flex; flex-wrap: wrap; gap: 16px;
+      justify-content: space-between; align-items: center; font-size: 0.82rem; color: var(--muted);
+    }
+    .footer-links a { color: var(--accent); text-decoration: none; }
+    .footer-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>FER2013Plus Emotion Recognition</h1>
+        <div class="subtitle">DSC 311 Computer Vision Project — 100% In-Browser ONNX AI (Zero Server, Runs Privately on Your Device)</div>
+      </div>
+      <div id="statusPill" class="pill">Ready (ONNX WebAssembly)</div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Controls & Input -->
+      <div class="card">
+        <label for="modelSelect">Select Model Architecture (6 Trained Models)</label>
+        <select id="modelSelect"></select>
+
+        <div id="progressWrap" class="progress-wrap">
+          <div id="progressText" class="progress-text">Loading model...</div>
+          <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        </div>
+
+        <div id="dropzone" class="dropzone">
+          <div><strong>Click to upload</strong> or drag &amp; drop a facial image (PNG, JPG, WEBP)</div>
+          <input id="fileInput" type="file" accept="image/*" hidden />
+        </div>
+
+        <div class="preview-wrap">
+          <div id="placeholder" class="placeholder">Upload an image or click <strong>Live Webcam</strong> below to start</div>
+          <img id="previewImg" alt="Uploaded preview" />
+          <canvas id="liveCanvas"></canvas>
+          <video id="webcamVideo" autoplay playsinline muted></video>
+        </div>
+
+        <div class="checkbox-row">
+          <input id="detectFace" type="checkbox" checked />
+          <label for="detectFace" style="margin:0; cursor:pointer;">Auto-detect &amp; crop face via YuNet (uncheck for pre-cropped 48×48 FER images)</label>
+        </div>
+
+        <div class="row">
+          <button id="liveBtn" class="btn-secondary" type="button">Start Live Webcam</button>
+          <button id="predictBtn" class="btn-primary" type="button" disabled>Predict Emotion</button>
+        </div>
+        <div id="errorBox" class="error"></div>
+      </div>
+
+      <!-- Right: Results -->
+      <div class="card">
+        <label>Prediction Results (Top-3 Emotions)</label>
+        <div class="top-emotion">
+          <div id="emoji" class="emoji">&#129300;</div>
+          <div>
+            <div id="emotionName" class="emotion-name">Waiting for input...</div>
+            <div id="metaInfo" class="meta">Upload a photo or start Live Webcam, then switch models anytime</div>
+          </div>
+        </div>
+
+        <div id="top3Container"></div>
+
+        <div id="cropPreviewRow" class="crop-preview-row">
+          <canvas id="claheCanvas" width="48" height="48"></canvas>
+          <div style="font-size: 0.8rem; color: var(--muted);">
+            <strong style="color: var(--text);">Model Input Preview (CLAHE 48×48)</strong><br />
+            Exact grayscale + OpenCV-equivalent CLAHE face crop fed into the ONNX network.
+          </div>
+        </div>
+
+        <div class="footer-links">
+          <span>6 models on-demand • YuNet face detector (227 KB)</span>
+          <a href="https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013" target="_blank">GitHub Repo &amp; Full 8-Model Benchmark &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Configure onnxruntime-web for universal static hosting (no SharedArrayBuffer/COOP required)
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.simd = true;
+
+    const CLASSES = ["anger", "contempt", "disgust", "fear", "happiness", "neutral", "sadness", "surprise"];
+    const EMOJIS = {
+      anger: "&#128545;", contempt: "&#128530;", disgust: "&#129314;", fear: "&#128552;",
+      happiness: "&#128516;", neutral: "&#128528;", sadness: "&#128546;", surprise: "&#128558;",
+    };
+    const EMOTION_HEX = {
+      happiness: "#22c55e", neutral: "#cbd5e1", surprise: "#facc15", sadness: "#38bdf8",
+      anger: "#ef4444", fear: "#c084fc", disgust: "#4ade80", contempt: "#fb923c",
+    };
+
+    const MODELS = {
+      mobilenetv2: {
+        name: "MobileNetV2 (Fastest Edge)",
+        file: "./models/mobilenetv2.onnx",
+        sizeMb: 8.5, imgSize: 224, norm: "imagenet", acc: "83.86%", f1: "0.7012",
+      },
+      convnext_tiny: {
+        name: "ConvNeXt-Tiny INT8 (#1 Best Accuracy)",
+        file: "./models/convnext_tiny_int8.onnx",
+        sizeMb: 32.3, imgSize: 224, norm: "imagenet", acc: "85.14%", f1: "0.7182",
+      },
+      densenet121: {
+        name: "DenseNet121 (#1 Single-Pass F1)",
+        file: "./models/densenet121.onnx",
+        sizeMb: 26.9, imgSize: 224, norm: "imagenet", acc: "84.87%", f1: "0.7225",
+      },
+      efficientnetb0: {
+        name: "EfficientNetB0 (Best Balance)",
+        file: "./models/efficientnetb0.onnx",
+        sizeMb: 15.3, imgSize: 224, norm: "imagenet", acc: "84.38%", f1: "0.7135",
+      },
+      custom_cnn: {
+        name: "Custom CNN Baseline (Scratch)",
+        file: "./models/custom_cnn.onnx",
+        sizeMb: 18.4, imgSize: 96, norm: "scratch", acc: "81.57%", f1: "0.6244",
+      },
+      mlp: {
+        name: "MLP Baseline INT8 (Scratch)",
+        file: "./models/mlp_int8.onnx",
+        sizeMb: 6.8, imgSize: 96, norm: "scratch", acc: "54.40%", f1: "0.2627",
+      },
+    };
+    const YUNET_URL = "./models/face_detection_yunet_2023mar.onnx";
+
+    const modelSelect = document.getElementById("modelSelect");
+    const statusPill = document.getElementById("statusPill");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressText = document.getElementById("progressText");
+    const progressFill = document.getElementById("progressFill");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const previewImg = document.getElementById("previewImg");
+    const liveCanvas = document.getElementById("liveCanvas");
+    const webcamVideo = document.getElementById("webcamVideo");
+    const placeholder = document.getElementById("placeholder");
+    const detectFace = document.getElementById("detectFace");
+    const liveBtn = document.getElementById("liveBtn");
+    const predictBtn = document.getElementById("predictBtn");
+    const errorBox = document.getElementById("errorBox");
+    const claheCanvas = document.getElementById("claheCanvas");
+    const cropPreviewRow = document.getElementById("cropPreviewRow");
+
+    const sessionCache = new Map();
+    let yunetSession = null;
+    let currentImageEl = null;
+    let liveStream = null;
+    let liveRunning = false;
+    let isBusy = false;
+
+    // Populate model selector
+    for (const [key, m] of Object.entries(MODELS)) {
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = `${m.name} — ${m.acc} Acc (${m.sizeMb} MB)`;
+      modelSelect.appendChild(opt);
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+    function clearError() {
+      errorBox.style.display = "none";
+    }
+
+    async function fetchWithProgress(url, label) {
+      progressWrap.style.display = "block";
+      progressFill.style.width = "5%";
+      progressText.textContent = `Downloading ${label}...`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Failed to load ${label} (HTTP ${res.status})`);
+      const total = parseInt(res.headers.get("content-length") || "0", 10);
+      if (!res.body || !total) {
+        const buf = await res.arrayBuffer();
+        progressFill.style.width = "100%";
+        return new Uint8Array(buf);
+      }
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+        const pct = Math.min(100, Math.round((received / total) * 100));
+        progressFill.style.width = `${pct}%`;
+        progressText.textContent = `Downloading ${label}: ${(received / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB (${pct}%)`;
+      }
+      const out = new Uint8Array(received);
+      let offset = 0;
+      for (const c of chunks) { out.set(c, offset); offset += c.length; }
+      return out;
+    }
+
+    async function getModelSession(key) {
+      if (sessionCache.has(key)) return sessionCache.get(key);
+      const spec = MODELS[key];
+      statusPill.textContent = `Loading ${key}...`;
+      const bytes = await fetchWithProgress(spec.file, `${spec.name}`);
+      progressText.textContent = `Initializing ${spec.name} in WebAssembly...`;
+      const sess = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+      sessionCache.set(key, sess);
+      progressWrap.style.display = "none";
+      statusPill.textContent = `Ready • ${sessionCache.size} model(s) cached`;
+      return sess;
+    }
+
+    async function getYuNetSession() {
+      if (yunetSession) return yunetSession;
+      const res = await fetch(YUNET_URL);
+      if (!res.ok) throw new Error("Could not load YuNet face detector.");
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      yunetSession = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+      return yunetSession;
+    }
+
+    // Detect largest face via YuNet ONNX (returns centered square [x, y, side, side] in source coords)
+    async function detectLargestFace(srcEl, srcW, srcH) {
+      const sess = await getYuNetSession();
+      const tmp = document.createElement("canvas");
+      tmp.width = 640; tmp.height = 640;
+      const ctx = tmp.getContext("2d");
+      ctx.drawImage(srcEl, 0, 0, 640, 640);
+      const rgba = ctx.getImageData(0, 0, 640, 640).data;
+
+      // BGR float32 NCHW [1, 3, 640, 640] in [0..255]
+      const plane = 640 * 640;
+      const inp = new Float32Array(3 * plane);
+      for (let i = 0; i < plane; i++) {
+        const j = i * 4;
+        inp[i] = rgba[j + 2];             // B
+        inp[plane + i] = rgba[j + 1];     // G
+        inp[2 * plane + i] = rgba[j];     // R
+      }
+      const outs = await sess.run({ input: new ort.Tensor("float32", inp, [1, 3, 640, 640]) });
+
+      let best = null;
+      let bestArea = 0;
+      for (const stride of [8, 16, 32]) {
+        const grid = 640 / stride;
+        const cls = outs[`cls_${stride}`].data;
+        const obj = outs[`obj_${stride}`].data;
+        const bbox = outs[`bbox_${stride}`].data;
+        const n = grid * grid;
+        for (let i = 0; i < n; i++) {
+          const c = Math.max(0, Math.min(1, cls[i]));
+          const o = Math.max(0, Math.min(1, obj[i]));
+          const score = Math.sqrt(c * o);
+          if (score < 0.5) continue;
+          const col = i % grid;
+          const row = Math.floor(i / grid);
+          const cx = (col + bbox[i * 4]) * stride;
+          const cy = (row + bbox[i * 4 + 1]) * stride;
+          const w = Math.exp(bbox[i * 4 + 2]) * stride;
+          const h = Math.exp(bbox[i * 4 + 3]) * stride;
+          const area = w * h;
+          if (area > bestArea) {
+            bestArea = area;
+            best = { cx, cy, w, h, score };
+          }
+        }
+      }
+      if (!best) return null;
+
+      const sx = srcW / 640, sy = srcH / 640;
+      const cx = best.cx * sx;
+      const cy = best.cy * sy;
+      const bw = best.w * sx;
+      const bh = best.h * sy;
+      if (bw < 28 || bh < 28) return null;
+
+      const side = Math.min(Math.max(bw, bh) * 1.08, Math.min(srcW, srcH));
+      const sideI = Math.max(1, Math.round(side));
+      const x = Math.max(0, Math.min(Math.round(cx - side / 2), srcW - sideI));
+      const y = Math.max(0, Math.min(Math.round(cy - side / 2), srcH - sideI));
+      return { x, y, w: Math.min(sideI, srcW - x), h: Math.min(sideI, srcH - y) };
+    }
+
+    // Pure-JS OpenCV-equivalent CLAHE (clipLimit=2.0, tileGridSize=4x4, bilinear tile interpolation)
+    function applyCLAHE48(gray48) {
+      const W = 48, H = 48, tilesX = 4, tilesY = 4;
+      const tw = W / tilesX, th = H / tilesY; // 12x12
+      const clipLimit = Math.max(1, Math.round(2.0 * (tw * th) / 256));
+      const cdfs = [];
+
+      for (let ty = 0; ty < tilesY; ty++) {
+        cdfs[ty] = [];
+        for (let tx = 0; tx < tilesX; tx++) {
+          const hist = new Int32Array(256);
+          const y0 = ty * th, x0 = tx * tw;
+          for (let y = y0; y < y0 + th; y++) {
+            for (let x = x0; x < x0 + tw; x++) {
+              hist[gray48[y * W + x]]++;
+            }
+          }
+          let excess = 0;
+          for (let i = 0; i < 256; i++) {
+            if (hist[i] > clipLimit) {
+              excess += hist[i] - clipLimit;
+              hist[i] = clipLimit;
+            }
+          }
+          const add = Math.floor(excess / 256);
+          const rem = excess - add * 256;
+          for (let i = 0; i < 256; i++) hist[i] += add;
+          for (let i = 0; i < rem; i++) hist[i]++;
+
+          const cdf = new Uint8Array(256);
+          let sum = 0;
+          const total = tw * th;
+          for (let i = 0; i < 256; i++) {
+            sum += hist[i];
+            cdf[i] = Math.min(255, Math.round((sum * 255) / total));
+          }
+          cdfs[ty][tx] = cdf;
+        }
+      }
+
+      const out = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) {
+        const fy = (y + 0.5) / th - 0.5;
+        const ty0 = Math.max(0, Math.min(tilesY - 1, Math.floor(fy)));
+        const ty1 = Math.max(0, Math.min(tilesY - 1, ty0 + 1));
+        const wy = Math.max(0, Math.min(1, fy - ty0));
+        for (let x = 0; x < W; x++) {
+          const fx = (x + 0.5) / tw - 0.5;
+          const tx0 = Math.max(0, Math.min(tilesX - 1, Math.floor(fx)));
+          const tx1 = Math.max(0, Math.min(tilesX - 1, tx0 + 1));
+          const wx = Math.max(0, Math.min(1, fx - tx0));
+          const v = gray48[y * W + x];
+          const top = cdfs[ty0][tx0][v] * (1 - wx) + cdfs[ty0][tx1][v] * wx;
+          const bot = cdfs[ty1][tx0][v] * (1 - wx) + cdfs[ty1][tx1][v] * wx;
+          out[y * W + x] = Math.round(top * (1 - wy) + bot * wy);
+        }
+      }
+      return out;
+    }
+
+    function buildInputTensor(srcEl, box, imgSize, normMode) {
+      // 1. Crop (or use full image) and downscale to 48x48 grayscale
+      const c48 = document.createElement("canvas");
+      c48.width = 48; c48.height = 48;
+      const ctx48 = c48.getContext("2d");
+      ctx48.imageSmoothingEnabled = true;
+      ctx48.imageSmoothingQuality = "high";
+      if (box) {
+        ctx48.drawImage(srcEl, box.x, box.y, box.w, box.h, 0, 0, 48, 48);
+      } else {
+        ctx48.drawImage(srcEl, 0, 0, 48, 48);
+      }
+      const d48 = ctx48.getImageData(0, 0, 48, 48).data;
+      const gray48 = new Uint8Array(48 * 48);
+      for (let i = 0; i < 48 * 48; i++) {
+        const j = i * 4;
+        gray48[i] = Math.round(0.299 * d48[j] + 0.587 * d48[j + 1] + 0.114 * d48[j + 2]);
+      }
+
+      // 2. Apply CLAHE (clipLimit=2.0, 4x4) and update 48x48 visual preview
+      const enhanced = applyCLAHE48(gray48);
+      const previewCtx = claheCanvas.getContext("2d");
+      const previewImgData = previewCtx.createImageData(48, 48);
+      for (let i = 0; i < 48 * 48; i++) {
+        const v = enhanced[i];
+        const j = i * 4;
+        previewImgData.data[j] = v;
+        previewImgData.data[j + 1] = v;
+        previewImgData.data[j + 2] = v;
+        previewImgData.data[j + 3] = 255;
+      }
+      previewCtx.putImageData(previewImgData, 0, 0);
+      cropPreviewRow.style.display = "flex";
+
+      // 3. Resize enhanced 48x48 to target imgSize (224 or 96)
+      const cTarget = document.createElement("canvas");
+      cTarget.width = imgSize; cTarget.height = imgSize;
+      const ctxT = cTarget.getContext("2d");
+      ctxT.imageSmoothingEnabled = true;
+      ctxT.imageSmoothingQuality = "high";
+      ctxT.drawImage(claheCanvas, 0, 0, imgSize, imgSize);
+      const rgbaT = ctxT.getImageData(0, 0, imgSize, imgSize).data;
+
+      const mean = normMode === "scratch" ? [0.5, 0.5, 0.5] : [0.485, 0.456, 0.406];
+      const std = normMode === "scratch" ? [0.5, 0.5, 0.5] : [0.229, 0.224, 0.225];
+      const plane = imgSize * imgSize;
+      const tensor = new Float32Array(3 * plane);
+      for (let i = 0; i < plane; i++) {
+        const v = rgbaT[i * 4] / 255.0;
+        tensor[i] = (v - mean[0]) / std[0];
+        tensor[plane + i] = (v - mean[1]) / std[1];
+        tensor[2 * plane + i] = (v - mean[2]) / std[2];
+      }
+      return new ort.Tensor("float32", tensor, [1, 3, imgSize, imgSize]);
+    }
+
+    function softmaxTop3(logits) {
+      let maxVal = -Infinity;
+      for (let i = 0; i < logits.length; i++) if (logits[i] > maxVal) maxVal = logits[i];
+      const exps = [];
+      let sum = 0;
+      for (let i = 0; i < logits.length; i++) {
+        const e = Math.exp(logits[i] - maxVal);
+        exps.push(e); sum += e;
+      }
+      const pairs = exps.map((e, i) => ({ label: CLASSES[i], confidence: e / sum }));
+      pairs.sort((a, b) => b.confidence - a.confidence);
+      return pairs.slice(0, 3);
+    }
+
+    function renderResults(top3, modelKey, ms, faceCropped, triedFace) {
+      const spec = MODELS[modelKey];
+      const top = top3[0];
+      document.getElementById("emoji").innerHTML = EMOJIS[top.label] || "&#128522;";
+      document.getElementById("emotionName").textContent = `${top.label} (${(top.confidence * 100).toFixed(1)}%)`;
+      document.getElementById("metaInfo").textContent =
+        `Model: ${spec.name} | Browser WASM: ${ms.toFixed(0)} ms` +
+        (triedFace ? (faceCropped ? " | Face cropped (YuNet)" : " | No face detected (full frame)") : "");
+
+      document.getElementById("top3Container").innerHTML = top3.map(item => `
+        <div class="bar-item">
+          <div class="bar-head">
+            <span>${item.label}</span>
+            <strong>${(item.confidence * 100).toFixed(1)}%</strong>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${(item.confidence * 100).toFixed(1)}%"></div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function runInference(srcEl, srcW, srcH) {
+      const key = modelSelect.value;
+      const spec = MODELS[key];
+      const sess = await getModelSession(key);
+
+      const t0 = performance.now();
+      let box = null;
+      if (detectFace.checked) {
+        box = await detectLargestFace(srcEl, srcW, srcH);
+      }
+      const inputTensor = buildInputTensor(srcEl, box, spec.imgSize, spec.norm);
+      const outputs = await sess.run({ input: inputTensor });
+      const logits = outputs.logits.data;
+      const ms = performance.now() - t0;
+
+      const top3 = softmaxTop3(logits);
+      renderResults(top3, key, ms, box !== null, detectFace.checked);
+      return { top3, box };
+    }
+
+    // Image upload / drag-and-drop handlers
+    function loadImageFile(file) {
+      if (!file) return;
+      stopLiveWebcam();
+      clearError();
+      const url = URL.createObjectURL(file);
+      previewImg.onload = () => {
+        currentImageEl = previewImg;
+        placeholder.style.display = "none";
+        liveCanvas.style.display = "none";
+        previewImg.style.display = "block";
+        predictBtn.disabled = false;
+      };
+      previewImg.src = url;
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", e => loadImageFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault(); dropzone.classList.remove("dragover");
+      loadImageFile(e.dataTransfer.files[0]);
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      if (!currentImageEl || isBusy) return;
+      isBusy = true;
+      clearError();
+      predictBtn.disabled = true;
+      predictBtn.textContent = "Running in Browser...";
+      try {
+        await runInference(currentImageEl, currentImageEl.naturalWidth, currentImageEl.naturalHeight);
+      } catch (err) {
+        showError(err.message || String(err));
+      } finally {
+        isBusy = false;
+        predictBtn.disabled = false;
+        predictBtn.textContent = "Predict Emotion";
+      }
+    });
+
+    // Live Webcam loop right in the browser!
+    function stopLiveWebcam() {
+      liveRunning = false;
+      if (liveStream) {
+        liveStream.getTracks().forEach(t => t.stop());
+        liveStream = null;
+      }
+      liveBtn.textContent = "Start Live Webcam";
+      liveBtn.classList.remove("btn-live-active");
+    }
+
+    async function liveLoop() {
+      if (!liveRunning || !liveStream) return;
+      const vw = webcamVideo.videoWidth, vh = webcamVideo.videoHeight;
+      if (vw > 0 && vh > 0) {
+        liveCanvas.width = vw; liveCanvas.height = vh;
+        const ctx = liveCanvas.getContext("2d");
+        // Mirror horizontally for natural selfie view
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.drawImage(webcamVideo, -vw, 0, vw, vh);
+        ctx.restore();
+
+        try {
+          const { top3, box } = await runInference(liveCanvas, vw, vh);
+          if (box && top3.length > 0) {
+            const top = top3[0];
+            const color = EMOTION_HEX[top.label] || "#38bdf8";
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(box.x, box.y, box.w, box.h);
+            const label = `${top.label.toUpperCase()} ${(top.confidence * 100).toFixed(0)}%`;
+            ctx.font = "bold 18px system-ui, sans-serif";
+            const tw = ctx.measureText(label).width;
+            const by = Math.max(26, box.y - 8);
+            ctx.fillStyle = color;
+            ctx.fillRect(box.x, by - 22, tw + 14, 26);
+            ctx.fillStyle = "#0b1120";
+            ctx.fillText(label, box.x + 7, by - 3);
+          }
+        } catch (err) {
+          showError(err.message || String(err));
+          stopLiveWebcam();
+          return;
+        }
+      }
+      if (liveRunning) setTimeout(liveLoop, 180);
+    }
+
+    liveBtn.addEventListener("click", async () => {
+      if (liveRunning) {
+        stopLiveWebcam();
+        return;
+      }
+      clearError();
+      try {
+        liveStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } });
+        webcamVideo.srcObject = liveStream;
+        await webcamVideo.play();
+        detectFace.checked = true;
+        placeholder.style.display = "none";
+        previewImg.style.display = "none";
+        liveCanvas.style.display = "block";
+        predictBtn.disabled = true;
+        liveRunning = true;
+        liveBtn.textContent = "Stop Live Webcam";
+        liveBtn.classList.add("btn-live-active");
+        // Pre-warm selected model & YuNet before loop starts
+        await getModelSession(modelSelect.value);
+        await getYuNetSession();
+        liveLoop();
+      } catch (err) {
+        showError("Could not access webcam: " + (err.message || err));
+        stopLiveWebcam();
+      }
+    });
+
+    // When switching models during uploaded image view, auto re-predict
+    modelSelect.addEventListener("change", () => {
+      if (currentImageEl && !liveRunning && !isBusy) {
+        predictBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>

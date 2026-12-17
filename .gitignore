@@ -8,6 +8,7 @@ models/**/*.7z
 models/**/*.zip
 models/**/*.onnx
 models/**/*.tflite
+deploy/web_models/
 *.ckpt
 
 # Python & Jupyter cache

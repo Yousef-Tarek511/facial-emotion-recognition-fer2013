@@ -3,17 +3,15 @@ title: FER2013Plus Emotion Recognition
 emoji: 😊
 colorFrom: blue
 colorTo: indigo
-sdk: docker
-app_port: 7860
+sdk: static
 pinned: false
-short_description: 8-model Facial Emotion Recognition (FastAPI + Web UI)
+short_description: 6-model Facial Emotion Recognition running 100% in-browser (ONNX)
 ---
 
-# Facial Emotion Recognition (FER2013Plus) — Live Demo
+# Facial Emotion Recognition (FER2013Plus) — Live Browser AI
 
-Interactive live demo of our **DSC 311 (Fall 2026)** Computer Vision project comparing **6 pretrained Transfer Learning models** (`ConvNeXt-Tiny`, `DenseNet121`, `EfficientNetB0`, `ResNet50`, `MobileNetV2`, `VGG16`) and **2 scratch baselines** (`Custom CNN`, `MLP`) on 8-class Facial Emotion Recognition (**FER2013Plus**).
+Interactive **100% static in-browser** demo of our **DSC 311 (Fall 2026)** Computer Vision project powered by **ONNX Runtime Web** (`onnxruntime-web`) and **OpenCV YuNet** face detection — runs privately on your device with zero server latency or sleep!
 
-- **Web Front End:** `/` (upload/drop an image or capture from your webcam, switch between all 8 models, view Top-3 predictions)
-- **Swagger API Docs:** `/docs`
-- **Health & Loaded Models:** `/health`, `/models`
-- **Source Code & Notebooks:** [Yousef-Tarek511/facial-emotion-recognition-fer2013](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013)
+- **Models Available Live:** `MobileNetV2` (8.5 MB), `ConvNeXt-Tiny INT8` (32.3 MB, #1 Accuracy 85.14%), `DenseNet121` (26.9 MB, #1 F1 0.7225), `EfficientNetB0` (15.3 MB), `Custom CNN` (18.4 MB), and `MLP INT8` (6.8 MB).
+- **Features:** Live Webcam Emotion Recognition, Image Upload / Drag & Drop, YuNet Face Auto-Cropping, CLAHE Preprocessing Preview, and Top-3 Confidence Bars.
+- **Full Repository, Notebooks & Local FastAPI (all 8 models):** [Yousef-Tarek511/facial-emotion-recognition-fer2013](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013)

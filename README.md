@@ -272,10 +272,11 @@ A live OpenCV webcam application with standardized CLAHE preprocessing, cross-ve
 │   ├── 05_model_convnext_tiny.ipynb                   # ConvNeXt-Tiny 2-stage transfer learning + TTA + Grad-CAM
 │   └── 06_model_vgg16.ipynb                           # VGG16 2-stage transfer learning + Grad-CAM
 ├── deploy/
-│   ├── deploy_hf_space.py                             # One-command deployer to Hugging Face Spaces (Docker, all 8 models)
-│   └── hf_space_README.md                             # Hugging Face Space metadata header
-├── .dockerignore
-├── Dockerfile                                         # Docker image for Hugging Face Spaces (port 7860, all 8 models)
+│   ├── deploy_hf_space.py                             # One-command deployer to FREE Hugging Face Static Space (ONNX)
+│   ├── export_web_onnx.py                             # Exports 6 browser-ready ONNX models (+ parity check)
+│   ├── hf_space_README.md                             # Hugging Face Static Space metadata header
+│   └── static_site/
+│       └── index.html                                 # 100% Static In-Browser ONNX Web App (YuNet + CLAHE + Live Webcam)
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -379,7 +380,7 @@ python api/run_demo.py
   ```bash
   python api/quantize_export.py
   ```
-- **Optional Cloud Deployment (Hugging Face Spaces — Free 16 GB RAM Docker, all 8 models):**
+- **Optional Free 24/7 Cloud Deployment (Hugging Face Static Space — In-Browser ONNX, 6 Models + Live Webcam):**
   ```bash
   python deploy/deploy_hf_space.py --repo-id YOUR_HF_USERNAME/YOUR_SPACE_NAME
   ```
