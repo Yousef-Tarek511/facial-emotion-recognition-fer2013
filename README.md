@@ -337,7 +337,14 @@ pip install -r requirements.txt
 ```
 *(For CUDA GPU acceleration, install the matching PyTorch build from [pytorch.org](https://pytorch.org/get-started/locally/).)*
 
-### 2. Prepare the Dataset
+### 2. Download All Trained Models (One Command)
+Fetch all 8 trained checkpoints from GitHub Release [`v1.0-models`](https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013/releases/tag/v1.0-models) into `models/` (automatically extracts `densenet121_best.7z` too):
+```bash
+python models/download_models.py
+```
+*(To run the Live Demo / FastAPI / Webcam immediately, you can skip Step 3 and jump straight to **Step 5: Run the Full Bonus Demo**!)*
+
+### 3. Prepare the Dataset *(Only needed to re-run training notebooks)*
 1. Download the **FER2013Plus** dataset (`train/` and `test/` class folders for the 8 emotion classes) and place it at:
    ```text
    data/fer2013plus/fer2013/
@@ -346,7 +353,7 @@ pip install -r requirements.txt
    ```
 2. Use the provided [`data/dataset_splits.csv`](data/dataset_splits.csv) so all experiments share the exact same `train / val / test` split (`SEED = 42`).
 
-### 3. Run the Notebooks
+### 4. Run the Notebooks
 Launch Jupyter and execute the notebooks in order:
 ```bash
 jupyter notebook
@@ -359,7 +366,7 @@ jupyter notebook
 6. `notebooks/05_model_convnext_tiny.ipynb` — `ConvNeXt-Tiny` Stage 1 + Stage 2 training, test evaluation (+ TTA), confusion matrix, and Grad-CAM.
 7. `notebooks/06_model_vgg16.ipynb` — `VGG16` Stage 1 + Stage 2 training, test evaluation, confusion matrix, and Grad-CAM.
 
-### 4. Run the Full Bonus Demo (One Command)
+### 5. Run the Full Bonus Demo (One Command)
 
 Launch **everything at once** — FastAPI server (all 8 models loaded on GPU/CPU), Web Front End (`http://127.0.0.1:8000/`), Swagger UI (`http://127.0.0.1:8000/docs`), and the Real-Time Webcam client — with **one command**:
 
