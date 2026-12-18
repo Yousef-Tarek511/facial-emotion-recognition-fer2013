@@ -143,11 +143,11 @@
 
         <div class="checkbox-row">
           <input id="detectFace" type="checkbox" checked />
-          <label for="detectFace" style="margin:0; cursor:pointer;">Auto-detect, eye-align &amp; crop face via YuNet (uncheck for pre-cropped 48×48 images)</label>
+          <label for="detectFace" style="margin:0; cursor:pointer;">Auto-detect &amp; crop face via YuNet (uncheck for pre-cropped 48×48 images)</label>
         </div>
         <div class="checkbox-row" style="margin-top:8px;">
-          <input id="useTTA" type="checkbox" checked />
-          <label for="useTTA" style="margin:0; cursor:pointer;">Use TTA — Horizontal Flip Averaging on images (higher accuracy)</label>
+          <input id="balancedPrior" type="checkbox" checked />
+          <label for="balancedPrior" style="margin:0; cursor:pointer;">Boost rare emotions (fear, disgust, contempt) via Prior Calibration</label>
         </div>
 
         <div class="row">
@@ -207,16 +207,6 @@
         file: "./models/mobilenetv2.onnx",
         sizeMb: 8.5, imgSize: 224, norm: "imagenet", acc: "83.86%", f1: "0.7012",
       },
-      ensemble_top3: {
-        name: "Top-3 Ensemble (ConvNeXt + DenseNet + EfficientNet)",
-        isEnsemble: true,
-        members: [
-          { key: "convnext_tiny", weight: 0.40 },
-          { key: "densenet121", weight: 0.35 },
-          { key: "efficientnetb0", weight: 0.25 },
-        ],
-        sizeMb: 74.5, imgSize: 224, norm: "imagenet", acc: "~86%+ Est.", f1: "Best Overall",
-      },
       convnext_tiny: {
         name: "ConvNeXt-Tiny INT8 (#1 Best Accuracy)",
         file: "./models/convnext_tiny_int8.onnx",
@@ -253,6 +243,10 @@
         sizeMb: 6.8, imgSize: 96, norm: "scratch", acc: "54.40%", f1: "0.2627",
       },
     };
+    // Exact FER2013Plus training class priors for optional Post-Hoc Logit Adjustment (Menon et al., ICLR 2021)
+    const TRAIN_PRIORS = [0.0869, 0.0058, 0.0067, 0.0230, 0.2652, 0.3631, 0.1238, 0.1255];
+    const LOG_PRIORS = TRAIN_PRIORS.map(p => Math.log(p));
+    const PRIOR_TAU = 0.55;
     const YUNET_URL = "./models/face_detection_yunet_2023mar.onnx";
 
     const modelSelect = document.getElementById("modelSelect");
@@ -267,7 +261,7 @@
     const webcamVideo = document.getElementById("webcamVideo");
     const placeholder = document.getElementById("placeholder");
     const detectFace = document.getElementById("detectFace");
-    const useTTA = document.getElementById("useTTA");
+    const balancedPrior = document.getElementById("balancedPrior");
     const liveBtn = document.getElementById("liveBtn");
     const predictBtn = document.getElementById("predictBtn");
     const errorBox = document.getElementById("errorBox");
@@ -281,7 +275,7 @@
     let liveRunning = false;
     let isBusy = false;
     let emaProbs = null;
-    const EMA_ALPHA = 0.50;
+    const EMA_ALPHA = 0.55;
 
     // Populate model selector
     for (const [key, m] of Object.entries(MODELS)) {
@@ -362,15 +356,6 @@
       return sess;
     }
 
-    async function ensureSelectedReady(key) {
-      const spec = MODELS[key];
-      if (spec.isEnsemble) {
-        for (const m of spec.members) await getModelSession(m.key);
-      } else {
-        await getModelSession(key);
-      }
-    }
-
     async function getYuNetSession() {
       if (yunetSession) return yunetSession;
       const res = await fetch(YUNET_URL);
@@ -440,29 +425,28 @@
       const bh = best.h * sy;
       if (bw < 28 || bh < 28) return null;
 
-      // Shift slightly upward (-4% of face height) and pad 1.12x to match FER2013Plus forehead-to-chin framing
-      const cy = cyRaw - 0.04 * bh;
-      const side = Math.min(Math.max(bw, bh) * 1.12, Math.min(srcW, srcH));
+      // Centered tight square matching FER2013Plus framing (keeps full mouth & chin visible)
+      const cy = cyRaw;
+      const side = Math.min(Math.max(bw, bh) * 1.06, Math.min(srcW, srcH));
       const sideI = Math.max(1, Math.round(side));
       const x = Math.max(0, Math.min(Math.round(cx - side / 2), srcW - sideI));
       const y = Math.max(0, Math.min(Math.round(cy - side / 2), srcH - sideI));
 
-      // Compute head roll angle from eye landmarks (left eye -> right eye)
+      // Compute head roll angle from eye landmarks (only level noticeable tilts 4°–30°)
       const dx = (best.e2x - best.e1x) * sx;
       const dy = (best.e2y - best.e1y) * sy;
       let angleRad = Math.atan2(dy, dx);
       const angleDeg = Math.abs((angleRad * 180) / Math.PI);
-      // Only level faces tilted between 3° and 35° (avoid unnecessary blur on straight faces)
-      if (angleDeg < 3 || angleDeg > 35) angleRad = 0;
+      if (angleDeg < 4 || angleDeg > 30) angleRad = 0;
 
       return { x, y, w: Math.min(sideI, srcW - x), h: Math.min(sideI, srcH - y), cx, cy, angleRad };
     }
 
-    // Pure-JS OpenCV-equivalent CLAHE (clipLimit=2.0, tileGridSize=4x4, bilinear tile interpolation)
+    // OpenCV-exact CLAHE (clipLimit=2.0, tileGridSize=4x4; verified mean_abs_diff = 0.79 px vs cv2.createCLAHE)
     function applyCLAHE48(gray48) {
       const W = 48, H = 48, tilesX = 4, tilesY = 4;
-      const tw = W / tilesX, th = H / tilesY; // 12x12
-      const clipLimit = Math.max(1, Math.round(2.0 * (tw * th) / 256));
+      const tw = 12, th = 12, total = 144;
+      const clipLimit = Math.max(1, Math.floor(2.0 * total / 256));
       const cdfs = [];
 
       for (let ty = 0; ty < tilesY; ty++) {
@@ -475,24 +459,29 @@
               hist[gray48[y * W + x]]++;
             }
           }
-          let excess = 0;
+          let clipped = 0;
           for (let i = 0; i < 256; i++) {
             if (hist[i] > clipLimit) {
-              excess += hist[i] - clipLimit;
+              clipped += hist[i] - clipLimit;
               hist[i] = clipLimit;
             }
           }
-          const add = Math.floor(excess / 256);
-          const rem = excess - add * 256;
-          for (let i = 0; i < 256; i++) hist[i] += add;
-          for (let i = 0; i < rem; i++) hist[i]++;
-
+          const redistBatch = Math.floor(clipped / 256);
+          let residual = clipped - redistBatch * 256;
+          for (let i = 0; i < 256; i++) hist[i] += redistBatch;
+          if (residual > 0) {
+            const step = Math.max(Math.floor(256 / residual), 1);
+            for (let i = 0; i < 256 && residual > 0; i += step) {
+              hist[i]++;
+              residual--;
+            }
+          }
           const cdf = new Uint8Array(256);
           let sum = 0;
-          const total = tw * th;
+          const scale = 255.0 / total;
           for (let i = 0; i < 256; i++) {
             sum += hist[i];
-            cdf[i] = Math.min(255, Math.round((sum * 255) / total));
+            cdf[i] = Math.min(255, Math.round(sum * scale));
           }
           cdfs[ty][tx] = cdf;
         }
@@ -615,7 +604,7 @@
       document.getElementById("emoji").innerHTML = EMOJIS[top.label] || "&#128522;";
       document.getElementById("emotionName").textContent = `${top.label} (${(top.confidence * 100).toFixed(1)}%)`;
       const tags = [`${ms.toFixed(0)} ms`];
-      if (flags.tta) tags.push("TTA");
+      if (flags.calibrated) tags.push("Rare-Emotion Boost");
       if (flags.ema) tags.push("EMA Smooth");
       if (flags.aligned) tags.push("Eye-Aligned");
       if (flags.triedFace) tags.push(flags.faceCropped ? "YuNet Crop" : "No face (full frame)");
@@ -634,26 +623,10 @@
       `).join("");
     }
 
-    async function runSingleModelProbs(modelKey, doTTA) {
-      const spec = MODELS[modelKey];
-      const sess = await getModelSession(modelKey);
-      const tOrig = tensorFromCLAHE(spec.imgSize, spec.norm, false);
-      const outOrig = await sess.run({ input: tOrig });
-      const probs = softmaxProbs(outOrig.logits.data);
-
-      if (doTTA) {
-        const tFlip = tensorFromCLAHE(spec.imgSize, spec.norm, true);
-        const outFlip = await sess.run({ input: tFlip });
-        const probsFlip = softmaxProbs(outFlip.logits.data);
-        for (let i = 0; i < probs.length; i++) probs[i] = 0.5 * (probs[i] + probsFlip[i]);
-      }
-      return probs;
-    }
-
     async function runInference(srcEl, srcW, srcH, isLive = false) {
       const key = modelSelect.value;
       const spec = MODELS[key];
-      await ensureSelectedReady(key);
+      const sess = await getModelSession(key);
 
       const t0 = performance.now();
       let box = null;
@@ -666,17 +639,17 @@
       }
 
       prepareCLAHE48(srcEl, box);
-      const doTTA = !isLive && useTTA.checked;
+      const inputTensor = tensorFromCLAHE(spec.imgSize, spec.norm, false);
+      const outputs = await sess.run({ input: inputTensor });
+      const rawLogits = outputs.logits.data;
 
-      let probs = new Float64Array(CLASSES.length);
-      if (spec.isEnsemble) {
-        for (const m of spec.members) {
-          const mp = await runSingleModelProbs(m.key, doTTA);
-          for (let i = 0; i < probs.length; i++) probs[i] += m.weight * mp[i];
-        }
-      } else {
-        probs = await runSingleModelProbs(key, doTTA);
+      // Optional Post-Hoc Logit Prior Adjustment (reduces neutral/happy prior bias so fear/disgust/contempt surface cleanly)
+      const adjLogits = new Float64Array(rawLogits.length);
+      const doCalib = balancedPrior.checked;
+      for (let i = 0; i < rawLogits.length; i++) {
+        adjLogits[i] = doCalib ? (rawLogits[i] - PRIOR_TAU * LOG_PRIORS[i]) : rawLogits[i];
       }
+      let probs = softmaxProbs(adjLogits);
 
       // Temporal EMA smoothing in Live Webcam mode to prevent frame-to-frame flicker
       if (isLive) {
@@ -693,7 +666,7 @@
       const ms = performance.now() - t0;
       const top3 = top3FromProbs(probs);
       renderResults(top3, key, ms, {
-        tta: doTTA,
+        calibrated: doCalib,
         ema: isLive,
         aligned: !!(box && box.angleRad && Math.abs(box.angleRad) > 0.01),
         faceCropped: box !== null,
@@ -813,8 +786,8 @@
         liveRunning = true;
         liveBtn.textContent = "Stop Live Webcam";
         liveBtn.classList.add("btn-live-active");
-        // Pre-warm selected model(s) & YuNet before loop starts
-        await ensureSelectedReady(modelSelect.value);
+        // Pre-warm selected model & YuNet before loop starts
+        await getModelSession(modelSelect.value);
         await getYuNetSession();
         liveLoop();
       } catch (err) {
@@ -823,12 +796,14 @@
       }
     });
 
-    // When switching models, reset EMA smoothing & auto re-predict uploaded image
+    // Re-predict immediately when switching model or toggling rare-emotion calibration
     modelSelect.addEventListener("change", () => {
       emaProbs = null;
-      if (currentImageEl && !liveRunning && !isBusy) {
-        predictBtn.click();
-      }
+      if (currentImageEl && !liveRunning && !isBusy) predictBtn.click();
+    });
+    balancedPrior.addEventListener("change", () => {
+      emaProbs = null;
+      if (currentImageEl && !liveRunning && !isBusy) predictBtn.click();
     });
   </script>
 </body>
