@@ -62,7 +62,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        from huggingface_hub import HfApi
+        from huggingface_hub import HfApi, get_token
     except ImportError:
         raise SystemExit(
             "Missing package 'huggingface_hub'. Install it once with:\n"
@@ -75,7 +75,7 @@ def main() -> int:
 
     web_models = ensure_models_exported()
 
-    token = args.token or getpass.getpass("Enter your Hugging Face Write token (hf_...): ").strip()
+    token = args.token or get_token() or getpass.getpass("Enter your Hugging Face Write token (hf_...): ").strip()
     if not token:
         raise SystemExit("Error: Hugging Face token is required.")
 
