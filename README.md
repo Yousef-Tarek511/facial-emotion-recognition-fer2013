@@ -1,6 +1,6 @@
 # Facial Emotion Recognition (FER) on FER2013Plus
 
-> **Live Online Demo (24/7 In-Browser ONNX AI — 6 Models + Live Webcam):** [Open Live App](https://yousef511-fer2013plus-emotion-recognition.static.hf.space/) | [Hugging Face Space](https://huggingface.co/spaces/Yousef511/fer2013plus-emotion-recognition)
+> **Live Online Demo (24/7 In-Browser ONNX AI — All 8 Models + Live Webcam):** [Open Live App](https://yousef511-fer2013plus-emotion-recognition.static.hf.space/) | [Hugging Face Space](https://huggingface.co/spaces/Yousef511/fer2013plus-emotion-recognition)
 
 A deep learning Computer Vision project (**DSC 311 — Basic of AI Programming Skills, Fall 2026**) comparing custom scratch baselines against pretrained Transfer Learning architectures for 8-class Facial Emotion Recognition on the **FER2013Plus** dataset, built with **PyTorch** and **OpenCV**.
 
@@ -275,7 +275,7 @@ A live OpenCV webcam application with standardized CLAHE preprocessing, cross-ve
 │   └── 06_model_vgg16.ipynb                           # VGG16 2-stage transfer learning + Grad-CAM
 ├── deploy/
 │   ├── deploy_hf_space.py                             # One-command deployer to FREE Hugging Face Static Space (ONNX)
-│   ├── export_web_onnx.py                             # Exports 6 browser-ready ONNX models (+ parity check)
+│   ├── export_web_onnx.py                             # Exports all 8 browser-ready ONNX models (+ parity check)
 │   ├── hf_space_README.md                             # Hugging Face Static Space metadata header
 │   └── static_site/
 │       └── index.html                                 # 100% Static In-Browser ONNX Web App (YuNet + CLAHE + Live Webcam)
@@ -382,7 +382,7 @@ python api/run_demo.py
   ```bash
   python api/quantize_export.py
   ```
-- **Optional Free 24/7 Cloud Deployment (Hugging Face Static Space — In-Browser ONNX, 6 Models + Live Webcam):**
+- **Optional Free 24/7 Cloud Deployment (Hugging Face Static Space — In-Browser ONNX, All 8 Models + Live Webcam):**
   ```bash
   python deploy/deploy_hf_space.py --repo-id YOUR_HF_USERNAME/YOUR_SPACE_NAME
   ```

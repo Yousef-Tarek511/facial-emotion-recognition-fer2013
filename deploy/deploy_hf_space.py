@@ -32,6 +32,8 @@ def ensure_models_exported() -> Path:
         "efficientnetb0.onnx",
         "densenet121.onnx",
         "convnext_tiny_int8.onnx",
+        "resnet50_int8.onnx",
+        "vgg16_int8.onnx",
         "custom_cnn.onnx",
         "mlp_int8.onnx",
         "face_detection_yunet_2023mar.onnx",
@@ -83,13 +85,13 @@ def main() -> int:
         shutil.copy2(ROOT_DIR / "deploy" / "static_site" / "index.html", stage_dir / "index.html")
         shutil.copytree(web_models, stage_dir / "models")
 
-        print(f"[HF Static Deploy] Uploading static site + 6 ONNX models + YuNet to {repo_id} ...")
+        print(f"[HF Static Deploy] Uploading static site + all 8 ONNX models + YuNet to {repo_id} ...")
         api = HfApi(token=token)
         api.upload_folder(
             folder_path=str(stage_dir),
             repo_id=repo_id,
             repo_type="space",
-            commit_message="Deploy 6-model In-Browser ONNX FER2013Plus App (Static Space)",
+            commit_message="Deploy all 8-model In-Browser ONNX FER2013Plus App (Static Space)",
         )
 
     space_slug = repo_id.lower().replace("/", "-").replace("_", "-")

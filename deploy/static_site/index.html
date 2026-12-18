@@ -121,7 +121,7 @@
     <div class="grid">
       <!-- Left: Controls & Input -->
       <div class="card">
-        <label for="modelSelect">Select Model Architecture (6 Trained Models)</label>
+        <label for="modelSelect">Select Model Architecture (All 8 Trained Models)</label>
         <select id="modelSelect"></select>
 
         <div id="progressWrap" class="progress-wrap">
@@ -175,7 +175,7 @@
         </div>
 
         <div class="footer-links">
-          <span>6 models on-demand • YuNet face detector (227 KB)</span>
+          <span>All 8 models on-demand • YuNet face detector (227 KB)</span>
           <a href="https://github.com/Yousef-Tarek511/facial-emotion-recognition-fer2013" target="_blank">GitHub Repo &amp; Full 8-Model Benchmark &rarr;</a>
         </div>
       </div>
@@ -217,6 +217,16 @@
         name: "EfficientNetB0 (Best Balance)",
         file: "./models/efficientnetb0.onnx",
         sizeMb: 15.3, imgSize: 224, norm: "imagenet", acc: "84.38%", f1: "0.7135",
+      },
+      resnet50: {
+        name: "ResNet50 INT8 (Deep Residual)",
+        file: "./models/resnet50_int8.onnx",
+        sizeMb: 90.6, imgSize: 224, norm: "imagenet", acc: "83.91%", f1: "0.6965",
+      },
+      vgg16: {
+        name: "VGG16 INT8 (Heavy Classic CNN)",
+        file: "./models/vgg16_int8.onnx",
+        sizeMb: 170.2, imgSize: 224, norm: "imagenet", acc: "81.39%", f1: "0.6536",
       },
       custom_cnn: {
         name: "Custom CNN Baseline (Scratch)",
@@ -302,16 +312,31 @@
       return out;
     }
 
+    const MAX_CACHED_SESSIONS = 2;
+
     async function getModelSession(key) {
-      if (sessionCache.has(key)) return sessionCache.get(key);
+      if (sessionCache.has(key)) {
+        // Refresh LRU order
+        const existing = sessionCache.get(key);
+        sessionCache.delete(key);
+        sessionCache.set(key, existing);
+        return existing;
+      }
       const spec = MODELS[key];
       statusPill.textContent = `Loading ${key}...`;
       const bytes = await fetchWithProgress(spec.file, `${spec.name}`);
       progressText.textContent = `Initializing ${spec.name} in WebAssembly...`;
+      // Free oldest cached session(s) before allocating large WASM buffers (safe for ResNet50 / VGG16)
+      while (sessionCache.size >= MAX_CACHED_SESSIONS) {
+        const oldestKey = sessionCache.keys().next().value;
+        const oldestSess = sessionCache.get(oldestKey);
+        sessionCache.delete(oldestKey);
+        try { await oldestSess.release(); } catch (_) {}
+      }
       const sess = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
       sessionCache.set(key, sess);
       progressWrap.style.display = "none";
-      statusPill.textContent = `Ready • ${sessionCache.size} model(s) cached`;
+      statusPill.textContent = `Ready • ${key} loaded`;
       return sess;
     }
 
